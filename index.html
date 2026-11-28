@@ -229,6 +229,26 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: u
 }
 @keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -30%); } }
 @keyframes glow { 50% { box-shadow: inset 0 -.45cqw 0 var(--tile-edge), 0 0 0 .5cqw var(--accent), 0 0 3cqw .6cqw rgba(242,184,75,.8); } }
+/* Quick chat: preset messages that pop up over the board for 5 seconds. */
+.chats { position: absolute; left: 50%; top: 4%; z-index: 6; transform: translateX(-50%); width: max-content; max-width: 94%;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+body.tv .chats { top: auto; bottom: 5%; }
+.chat { display: flex; align-items: center; gap: .5em; padding: .45em 1em; border-radius: 18px; background: var(--panel); color: var(--ink);
+  border: 2px solid var(--c, var(--line)); box-shadow: 0 8px 24px var(--shadow); font: 700 clamp(15px, 3.2cqw, 30px)/1.2 var(--f-body); max-width: 100%; }
+.chat .who { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
+.chat .em { font-size: 1.35em; line-height: 1; }
+.chat.bye { opacity: 0; transition: opacity .4s; }
+body.tv .chat { font-size: clamp(18px, 3.6cqw, 40px); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat { animation: chatIn .3s cubic-bezier(.2,1.4,.4,1); }
+  .score.talk { animation: wiggle .5s ease-in-out 2; }
+}
+@keyframes chatIn { from { opacity: 0; transform: scale(.6); } }
+@keyframes wiggle { 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
+.score.talk { border-color: var(--accent); }
+.chatgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.chatgrid button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; min-height: 48px; }
+.chatgrid .em { font-size: 22px; line-height: 1; }
 body.tv .wrap { max-width: none; padding-block: 10px 16px; }
 body.tv .foot, body.tv #legendCard { display: none; }
 body.tv .top { margin-bottom: 10px; }
@@ -333,7 +353,7 @@ body.tv .clk { font-size: inherit; }
     <div class="game">
       <div class="play-col">
         <div class="turnline" id="turnLine"></div>
-        <div class="board-wrap"><div class="board" id="board"></div><div class="banner" id="banner" hidden aria-live="polite"></div></div>
+        <div class="board-wrap"><div class="board" id="board"></div><div class="banner" id="banner" hidden aria-live="polite"></div><div class="chats" id="chats" aria-live="polite"></div></div>
         <div class="rack-area" id="rackArea">
           <div class="preview" id="preview"></div>
           <div class="ledge" id="rack"></div>
@@ -382,15 +402,22 @@ body.tv .clk { font-size: inherit; }
     <div class="actions"><button class="btn" id="endView" type="button">See the board</button><button class="btn primary" id="endHome" type="button">Back to start</button></div>
   </div>
 </div>
+<div class="overlay" id="chatDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <h3 id="chatTitle">Say something</h3>
+    <div class="chatgrid" id="chatGrid"></div>
+    <button class="btn" id="chatCancel" type="button">Cancel</button>
+  </div>
+</div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="mqtt.min.js?v=6"></script>
+<script src="mqtt.min.js?v=7"></script>
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
 // Bump APP_VERSION and version.txt together on every release.
-const APP_VERSION = '6';
+const APP_VERSION = '7';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Rules data ----------
@@ -731,7 +758,7 @@ function syncRack(str) {
 // own rack on their private topic. Watchers only read the published copy.
 const BROKER = window.TT_BROKER || 'wss://broker.hivemq.com:8884/mqtt';
 const topic = (code, rest) => 'tiletable/v2/' + code + '/' + rest;
-const NET = { client: null, guests: new Map(), watchers: new Map(), timers: [], gotState: false, joinTimer: null, lastBeat: 0 };
+const NET = { client: null, guests: new Map(), watchers: new Map(), chatAt: new Map(), timers: [], gotState: false, joinTimer: null, lastBeat: 0 };
 const STALE_MS = 60000;
 
 function mqttClient() {
@@ -751,6 +778,7 @@ function resetLocal() {
   S.game = null; S.pend.clear(); S.rack = []; S.selected = null; S.exchangeMode = false; S.exchangeSel.clear();
   S.lastVersion = 0; S.endDismissed = false; S.wasMyTurn = false; S.busy = false; S.rackMsg = null; S.rackAsk = 0;
   hideBanner();
+  clearChats();
 }
 function goHome() {
   if (S.role === 'guest') sendToHost({ t: 'action', action: { kind: 'leave' } });
@@ -845,6 +873,7 @@ function onGuestMessage(m) {
   }
   if (m.t === 'ping') { if (!wasOnline) { bumpHost(false); sendRack(pid); } return; }
   if (m.t === 'rack?') { sendRack(pid); return; }
+  if (m.t === 'chat') { hostChat(pid, m.m); return; }
   if (m.t === 'action') {
     const err = applyAction(d, pid, m.action, S.dict);
     if (err) { sendToGuest(pid, { t: 'error', msg: err }); return; }
@@ -853,6 +882,18 @@ function onGuestMessage(m) {
   }
 }
 // Sends a player their own rack, tagged with the game version it belongs to.
+// Quick chat: the host checks the sender has a seat, holds each player to one message every few seconds,
+// and passes it on over the chat topic, which players and watchers all listen to. Nothing is kept.
+function hostChat(pid, idx) {
+  const d = hostState(); const i = (d?.players || []).findIndex(p => p.id === pid);
+  const n = Number(idx);
+  if (i < 0 || !Number.isInteger(n) || !CHAT[n]) return;
+  const now = Date.now();
+  if (now - (NET.chatAt.get(pid) || 0) < CHAT_GAP - 300) return;
+  NET.chatAt.set(pid, now);
+  try { NET.client?.publish(topic(S.code, 'chat'), JSON.stringify({ t: 'chat', p: i, m: n, id: pid }), { qos: 0 }); } catch {}
+  showChat(i, n);
+}
 function sendRack(pid) {
   const d = hostState(); const p = d?.players?.find(x => x.id === pid);
   if (p && pid !== S.me) sendToGuest(pid, { t: 'rack', v: d.version || 0, rack: String(p.rack || '') });
@@ -910,7 +951,7 @@ function startGuest(code, resuming, watch) {
   NET.client = c;
   c.on('connect', () => {
     if (NET.client !== c) return;
-    c.subscribe(watch ? [topic(code, 'state')] : [topic(code, 'state'), topic(code, 'to/' + S.me)], { qos: 1 }, () => {
+    c.subscribe(watch ? [topic(code, 'state'), topic(code, 'chat')] : [topic(code, 'state'), topic(code, 'chat'), topic(code, 'to/' + S.me)], { qos: 1 }, () => {
       sendToHost(watch ? { t: 'watch', v: APP_VERSION } : { t: 'hello', name: nick(), v: APP_VERSION });
     });
     clearTimeout(NET.joinTimer);
@@ -943,6 +984,9 @@ function startGuest(code, resuming, watch) {
       }
       if (stale) toast('The host seems to be away. The game continues when they open the page again.', 5000);
       setGame(d);
+    } else if (t.endsWith('/chat')) {
+      let m; try { m = JSON.parse(raw); } catch { return; }
+      if (m?.t === 'chat' && NET.gotState) showChat(Number(m.p), Number(m.m), String(m.id || ''));
     } else {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (m?.t === 'error') { S.busy = false; toast(String(m.msg || 'That did not work.'), 4500); render(); }
@@ -1034,6 +1078,53 @@ function showBanner(e, data) {
   clearTimeout(showBanner.h); showBanner.h = setTimeout(hideBanner, e.kind === 'play' ? 7000 : 5000);
 }
 function hideBanner() { const b = $('#banner'); if (b) b.hidden = true; }
+
+// ---------- Quick chat ----------
+// Preset messages only, sent by index. Add new ones at the end so older indexes keep their meaning.
+const CHAT = [
+  ['👏', 'Well done!'], ['😤', 'I was going there!'], ['😠', ''], ['😄', ''],
+  ['😂', ''], ['😱', 'Wow!'], ['🤔', 'Thinking…'], ['⏳', 'Hurry up!'],
+  ['🍀', 'Good luck!'], ['😅', 'Oops'], ['🙏', 'Thanks'], ['👋', 'Good game'],
+];
+const CHAT_MS = 5000, CHAT_GAP = 3000, CHAT_MAX = 3;
+$('#chatGrid').innerHTML = CHAT.map(([em, txt], i) =>
+  `<button class="btn" type="button" data-chat="${i}" aria-label="${esc(txt || em)}"><span class="em">${em}</span>${txt ? `<span>${esc(txt)}</span>` : ''}</button>`).join('');
+function openChat() {
+  if (Date.now() - (S.chatSent || 0) < CHAT_GAP) { toast('Give it a moment before the next one.', 1800); return; }
+  $('#chatDlg').hidden = false; $('#chatGrid button')?.focus();
+}
+function closeChat() { $('#chatDlg').hidden = true; }
+$('#chatCancel').addEventListener('click', closeChat);
+$('#chatDlg').addEventListener('click', e => {
+  if (e.target.id === 'chatDlg') return closeChat();
+  const b = e.target.closest('[data-chat]'); if (!b) return;
+  closeChat();
+  sendChat(Number(b.dataset.chat));
+});
+function sendChat(n) {
+  S.chatSent = Date.now();
+  if (S.role === 'host') { const i = myIndex(); if (i >= 0) { NET.chatAt.set(S.me, Date.now()); try { NET.client?.publish(topic(S.code, 'chat'), JSON.stringify({ t: 'chat', p: i, m: n, id: S.me }), { qos: 0 }); } catch {} showChat(i, n); } }
+  else if (!sendToHost({ t: 'chat', m: n })) toast('Not connected right now. Reconnecting…');
+}
+// Pops a message up over the board for everyone, and makes the sender's score row wiggle.
+function showChat(i, n, id) {
+  const d = g(); const p = d?.players?.[i]; const c = CHAT[n];
+  if (!p || !c || (id && p.id !== id)) return;
+  const box = $('#chats'); if (!box) return;
+  const el = document.createElement('div');
+  el.className = 'chat';
+  el.style.setProperty('--c', SEATS[i]);
+  el.innerHTML = `<span class="who">${esc(p.name)}</span><span class="em">${c[0]}</span>${c[1] ? `<span>${esc(c[1])}</span>` : ''}`;
+  box.appendChild(el);
+  while (box.children.length > CHAT_MAX) box.firstElementChild.remove();
+  setTimeout(() => el.classList.add('bye'), CHAT_MS - 400);
+  setTimeout(() => el.remove(), CHAT_MS);
+  S.talk = S.talk || []; S.talk[i] = Date.now() + 1000;
+  const row = document.querySelector(`#scores [data-seat="${i}"]`);
+  if (row) { row.classList.remove('talk'); void row.offsetWidth; row.classList.add('talk'); }
+  setTimeout(() => document.querySelector(`#scores [data-seat="${i}"]`)?.classList.remove('talk'), 1100);
+}
+function clearChats() { const box = $('#chats'); if (box) box.innerHTML = ''; }
 function describe(e, data) {
   const p = data.players?.[e.p]; const who = p ? p.name : 'Someone';
   if (e.kind === 'play') return `${who} played ${e.words.join(', ')} for ${e.score}${e.bingo ? ' (bingo!)' : ''}`;
@@ -1186,7 +1277,7 @@ $('#board').addEventListener('click', e => {
   if (boardStr()[i] === '.' && !S.pend.has(i)) placeTile(S.selected, i, null);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (!$('#blankDlg').hidden) closeBlank(); else if (S.selected) { S.selected = null; render(); } }
+  if (e.key === 'Escape') { if (!$('#blankDlg').hidden) closeBlank(); else if (!$('#chatDlg').hidden) closeChat(); else if (S.selected) { S.selected = null; render(); } }
 });
 
 // ---------- Rendering ----------
@@ -1262,6 +1353,7 @@ function renderRack() {
     a += `<button class="btn" type="button" data-act="cancelSwap">Cancel</button>`;
     a += `<button class="btn primary" type="button" data-act="doSwap" ${my && S.exchangeSel.size ? '' : 'disabled'}>Swap ${S.exchangeSel.size || ''} tile${S.exchangeSel.size === 1 ? '' : 's'}</button>`;
   } else {
+    a += `<button class="btn" type="button" data-act="chat" aria-label="Quick chat" title="Quick chat">💬</button>`;
     a += `<button class="btn" type="button" data-act="shuffle">Shuffle</button>`;
     a += `<button class="btn" type="button" data-act="recall" ${S.pend.size ? '' : 'disabled'}>Recall</button>`;
     a += `<button class="btn" type="button" data-act="swap" ${my && bagN >= 7 ? '' : 'disabled'} title="${bagN < 7 ? 'Needs 7 or more tiles in the bag' : 'Swap tiles with the bag'}">Swap</button>`;
@@ -1274,6 +1366,7 @@ $('#actions').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const k = b.dataset.act;
   if (k === 'shuffle') { const used = pendIds(); const free = S.rack.filter(t => !used.has(t.id)); for (let i = free.length - 1; i > 0; i--) { const j = rand(i + 1); [free[i], free[j]] = [free[j], free[i]]; } S.rack = [...free, ...S.rack.filter(t => used.has(t.id))]; render(); }
+  else if (k === 'chat') openChat();
   else if (k === 'recall') { S.pend.clear(); render(); }
   else if (k === 'swap') { S.pend.clear(); S.selected = null; S.exchangeMode = true; S.exchangeSel.clear(); render(); }
   else if (k === 'cancelSwap') { S.exchangeMode = false; S.exchangeSel.clear(); render(); }
@@ -1288,7 +1381,7 @@ function renderSide() {
   $('#scores').innerHTML = d.players.map((p, i) => {
     const now = d.status === 'playing' && d.turn === i;
     const off = !isOnline(p.id);
-    return `<div class="score${now ? ' now' : ''}">
+    return `<div class="score${now ? ' now' : ''}${S.talk?.[i] > Date.now() ? ' talk' : ''}" data-seat="${i}">
       <span class="dot" style="background:${SEATS[i]}"></span>
       <span class="nm"><strong>${esc(p.name)}${p.id === S.me ? ' (you)' : ''}</strong><span>${p.out ? 'Out of time · ' : now ? 'Playing now · ' : ''}${rackCount(p)} tiles${off ? ' · offline' : ''}${d.timer ? ` · <span class="clk" data-clock="${i}"></span>` : ''}<span class="pen" data-pen="${i}"></span></span></span>
       <span class="pts">${Number(p.score) || 0}</span>
