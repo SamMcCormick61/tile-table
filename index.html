@@ -15,8 +15,8 @@
   --table: #2a1a12; --table-glow: #4a2e1e; --grain: rgba(255,240,220,.025); --grain-dark: rgba(0,0,0,.06);
   --ink: #f3e9d8; --muted: #bba98f; --line: #4d3628; --panel: #33221a; --panel-2: #3f2b20;
   --frame: #163a35; --frame-edge: #0f2a26; --cell: #c9ccb0; --cell-ink: #5d6450;
-  --tw: #c4473a; --dw: #e6a6a2; --tl: #2f5d9e; --dl: #98c7de;
-  --tw-ink: #fff3ee; --dw-ink: #6a2b28; --tl-ink: #eaf1ff; --dl-ink: #1d4257;
+  --tw: #6b2d5c; --dw: #e8836b; --tl: #1f7a73; --dl: #a8dccb; --start: #f2b84b;
+  --tw-ink: #fbeaf3; --dw-ink: #4a1d12; --tl-ink: #e6fbf7; --dl-ink: #174a40; --start-ink: #3b2606;
   --tile-1: #f7e9c8; --tile-2: #e2c690; --tile-ink: #2b1c10; --tile-edge: #a9844d; --blank-ink: #a4581c;
   --ledge-1: #6a4429; --ledge-2: #3e2717;
   --accent: #f2b84b; --accent-ink: #2b1c10; --good: #7bd69a; --bad: #ff8f7d;
@@ -117,7 +117,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: u
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(242,184,75,.18); } }
 
 .board-wrap { width: 100%; max-width: min(720px, max(340px, calc(100dvh - 320px))); container-type: inline-size; }
-.board { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: .4cqw; padding: 1.8cqw; border-radius: 2cqw;
+.board { display: grid; grid-template-columns: repeat(var(--n, 15), minmax(0, 1fr)); gap: .4cqw; padding: 1.8cqw; border-radius: 2cqw;
   background: linear-gradient(160deg, var(--frame), var(--frame-edge)); box-shadow: 0 2.2cqw 4cqw var(--shadow), inset 0 0 0 .3cqw rgba(255,255,255,.06); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .cell { aspect-ratio: 1; border-radius: .6cqw; background: var(--cell); position: relative; display: grid; place-items: center;
   font: 700 1.7cqw/1 var(--f-body); letter-spacing: .04em; color: var(--cell-ink); box-shadow: inset 0 .25cqw .4cqw rgba(0,0,0,.18); }
@@ -125,7 +125,12 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: u
 .cell.DW { background: var(--dw); color: var(--dw-ink); }
 .cell.TL { background: var(--tl); color: var(--tl-ink); }
 .cell.DL { background: var(--dl); color: var(--dl-ink); }
-.cell.star { font-size: 3.6cqw; }
+.cell.star { font-size: 2.6cqw; }
+.cell.star:not(.DW) { background: var(--start); color: var(--start-ink); }
+.board.big .cell { font-size: 1.6cqw; }
+.board.big .cell.star { font-size: 2.4cqw; }
+.board.big .tile { font-size: 3.6cqw; }
+.board.big .tile i { font-size: 1.4cqw; }
 .cell.hover { outline: .4cqw solid var(--accent); outline-offset: -.2cqw; }
 .cell.target { cursor: pointer; }
 .cell.target:hover { filter: brightness(1.08); }
@@ -288,7 +293,7 @@ body.tv .clk { font-size: inherit; }
   <section id="lobbyView">
     <div class="hero">
       <h1>Pull up a chair.</h1>
-      <p>Two to four players, each on their own device. Standard 15×15 board, 100 tiles, and the tournament word list. No sign-up needed.</p>
+      <p>Two to four players, each on their own device. Play on our own 16×16 Tile Table board or the classic 15×15 one, with the tournament word list. No sign-up needed.</p>
     </div>
     <div class="lobby">
       <div class="card stack">
@@ -333,6 +338,7 @@ body.tv .clk { font-size: inherit; }
       <div class="card stack">
         <h2>Seats</h2>
         <div class="seats" id="seatList"></div>
+        <div class="stack" id="layoutBox" style="gap:8px"></div>
         <div class="stack" id="timerBox" style="gap:8px"></div>
         <div class="actions" id="waitActions"></div>
       </div>
@@ -371,12 +377,13 @@ body.tv .clk { font-size: inherit; }
           <ul class="log" id="log"></ul>
         </div>
         <div class="card stack" id="legendCard">
-          <h2>Squares</h2>
+          <h2 id="legendTitle">Squares</h2>
           <div class="legend">
-            <span><i style="background:var(--tw)"></i>Triple word</span>
-            <span><i style="background:var(--dw)"></i>Double word</span>
-            <span><i style="background:var(--tl)"></i>Triple letter</span>
-            <span><i style="background:var(--dl)"></i>Double letter</span>
+            <span><i style="background:var(--tw)"></i>3W Triple word</span>
+            <span><i style="background:var(--dw)"></i>2W Double word</span>
+            <span><i style="background:var(--tl)"></i>3L Triple letter</span>
+            <span><i style="background:var(--dl)"></i>2L Double letter</span>
+            <span id="legendStart"></span>
           </div>
           <div class="hostbox" id="hostBox"></div>
         </div>
@@ -411,28 +418,54 @@ body.tv .clk { font-size: inherit; }
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="mqtt.min.js?v=7"></script>
+<script src="mqtt.min.js?v=8"></script>
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
 // Bump APP_VERSION and version.txt together on every release.
-const APP_VERSION = '7';
+const APP_VERSION = '8';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Rules data ----------
-const VALUES = {A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,'?':0};
-const COUNTS = {A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2};
-const N = 15, CENTER = 112, EMPTY = '.'.repeat(225);
-const PREM = new Array(225).fill('');
-function mark(type, base) {
-  for (const [r, c] of base) for (const [a, b] of [[r, c], [c, r]])
-    for (const rr of [a, 14 - a]) for (const cc of [b, 14 - b]) PREM[rr * N + cc] = type;
+// Each game has a board layout, chosen by the host in the lobby and stored in the game as d.layout. Games from
+// before v8 have no layout, so they count as classic. The globals below always describe the current game's
+// layout; useLayout() switches them, and g() and applyRules() call it, so the rest of the code can use them as is.
+function premiums(n, spec) {
+  const P = new Array(n * n).fill(''), m = n - 1;
+  for (const [type, base] of spec) for (const [r, c] of base) for (const [a, b] of [[r, c], [c, r]])
+    for (const rr of [a, m - a]) for (const cc of [b, m - b]) P[rr * n + cc] = type;
+  return P;
 }
-mark('TW', [[0,0],[0,7]]);
-mark('DW', [[1,1],[2,2],[3,3],[4,4],[7,7]]);
-mark('TL', [[1,5],[5,5]]);
-mark('DL', [[0,3],[2,6],[3,7],[6,6]]);
+const LAYOUTS = {
+  tiletable: {
+    label: 'Tile Table 16×16', n: 16, centers: [119, 120, 135, 136],
+    help: 'Our own board: 16×16, new premium squares, 112 tiles and new tile values. The first word must cover one of the four ◆ start squares.',
+    prem: premiums(16, [['TW', [[0, 5]]], ['DW', [[1, 1], [2, 4], [5, 5]]], ['TL', [[0, 0], [4, 7]]], ['DL', [[0, 2], [2, 7], [6, 6], [7, 5]]]]),
+    values: {A:1,B:3,C:3,D:2,E:1,F:4,G:3,H:3,I:1,J:9,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:2,V:5,W:4,X:8,Y:3,Z:10,'?':0},
+    counts: {A:10,B:2,C:3,D:4,E:13,F:2,G:3,H:3,I:10,J:1,K:1,L:5,M:3,N:7,O:8,P:3,Q:1,R:7,S:5,T:7,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2},
+  },
+  classic: {
+    label: 'Classic 15×15', n: 15, centers: [112],
+    help: 'The standard 15×15 board with 100 tiles and the usual tile values. The first word must cover the ◆ in the middle, which counts as 2W.',
+    prem: premiums(15, [['TW', [[0, 0], [0, 7]]], ['DW', [[1, 1], [2, 2], [3, 3], [4, 4], [7, 7]]], ['TL', [[1, 5], [5, 5]]], ['DL', [[0, 3], [2, 6], [3, 7], [6, 6]]]]),
+    values: {A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,'?':0},
+    counts: {A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2},
+  },
+};
+const DEFAULT_LAYOUT = 'tiletable';
+const PREM_LABEL = { TW: '3W', DW: '2W', TL: '3L', DL: '2L' };
+let LAYOUT = '', N, CELLS, CENTERS, EMPTY, PREM, VALUES, COUNTS;
+const layoutKey = k => LAYOUTS[k] ? k : 'classic';
+function useLayout(k) {
+  k = layoutKey(k);
+  if (k === LAYOUT) return;
+  const L = LAYOUTS[k];
+  LAYOUT = k; N = L.n; CELLS = N * N; CENTERS = L.centers; EMPTY = '.'.repeat(CELLS);
+  PREM = L.prem; VALUES = L.values; COUNTS = L.counts;
+  document.documentElement.style.setProperty('--n', N);
+}
+useLayout(DEFAULT_LAYOUT);
 const SEATS = ['var(--seat-0)','var(--seat-1)','var(--seat-2)','var(--seat-3)'];
 
 function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
@@ -497,7 +530,7 @@ function evaluate(board, pend) {
   }
   if (!words.length) return { ok: false, reason: 'Words need at least two letters.' };
   if (!/[^.]/.test(board)) {
-    if (!pend.has(CENTER)) return { ok: false, reason: 'The first word must cover the center star.' };
+    if (!CENTERS.some(i => pend.has(i))) return { ok: false, reason: CENTERS.length > 1 ? 'The first word must cover one of the ◆ start squares.' : 'The first word must cover the ◆ in the middle.' };
   } else if (!words.some(w => w.some(x => !x.isNew))) {
     return { ok: false, reason: 'Connect your word to tiles already on the board.' };
   }
@@ -588,12 +621,14 @@ function applyAction(d, pid, a, dict) {
   return err;
 }
 function applyRules(d, pid, a, dict) {
+  useLayout(d.layout);
   const mi = d.players ? d.players.findIndex(p => p.id === pid) : -1;
   switch (a.kind) {
     case 'start': {
       if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can start the game.';
       const seats = d.seats.slice(0, 4);
       if (seats.length < 2) return 'You need at least two players.';
+      d.layout = layoutKey(d.layout); useLayout(d.layout);
       let bag = freshBag();
       const order = seats.slice();
       for (let i = order.length - 1; i > 0; i--) { const j = rand(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
@@ -609,6 +644,12 @@ function applyRules(d, pid, a, dict) {
       d.timerChoice = a.choice;
       return '';
     }
+    case 'layout': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can choose the board.';
+      if (!LAYOUTS[a.choice]) return 'Unknown board.';
+      d.layout = a.choice;
+      return '';
+    }
     case 'leave': {
       if (d.status === 'lobby') d.seats = d.seats.filter(s => s.id !== pid);
       return '';
@@ -620,7 +661,7 @@ function applyRules(d, pid, a, dict) {
       const pend = new Map();
       let rack = d.players[mi].rack;
       for (const t of placed) {
-        const i = t && Number.isInteger(t.i) && t.i >= 0 && t.i < 225 ? t.i : -1;
+        const i = t && Number.isInteger(t.i) && t.i >= 0 && t.i < CELLS ? t.i : -1;
         const ch = String(t?.ch || '');
         if (i < 0 || pend.has(i) || !/^[A-Za-z]$/.test(ch) || (!!t.blank !== isBlankCh(ch))) return 'That move could not be read.';
         rack = removeOne(rack, t.blank ? '?' : ch);
@@ -711,7 +752,7 @@ function toast(msg, ms = 3200) {
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
 }
 function nick() { return $('#nick').value.trim().slice(0, 16) || 'Player'; }
-const g = () => S.game;
+const g = () => { useLayout(S.game?.layout); return S.game; };
 const myIndex = () => S.role !== 'watch' && g()?.players ? g().players.findIndex(p => p.id === S.me) : -1;
 const isPlaying = () => g()?.status === 'playing' && !g().paused;
 const isMyTurn = () => isPlaying() && myIndex() >= 0 && g().turn === myIndex();
@@ -1144,7 +1185,7 @@ function genCode() { const A = 'ABCDEFGHJKMNPQRSTUVWXYZ'; let s = ''; for (let k
 function createTable() {
   const name = nick(); store.set('tt-nick', name);
   const code = genCode(), now = Date.now();
-  startHost(code, { code, status: 'lobby', hostId: S.me, hostName: name, createdAt: now, updatedAt: now, seats: [{ id: S.me, name, joinedAt: now }], version: 1 }, false);
+  startHost(code, { code, status: 'lobby', layout: DEFAULT_LAYOUT, hostId: S.me, hostName: name, createdAt: now, updatedAt: now, seats: [{ id: S.me, name, joinedAt: now }], version: 1 }, false);
 }
 function watchTable(code) {
   code = String(code || '').trim().toUpperCase();
@@ -1298,15 +1339,18 @@ function renderBoard() {
   const last = new Set(g()?.lastMove?.cells || []);
   const targeting = S.selected && canArrange();
   let html = '';
-  for (let i = 0; i < 225; i++) {
+  $('#board').classList.toggle('big', N > 15);
+  $('#legendTitle').textContent = `Squares · ${LAYOUTS[LAYOUT].label}`;
+  $('#legendStart').innerHTML = CENTERS.length > 1 ? '<i style="background:var(--start)"></i>◆ Start square' : '<i style="background:var(--dw)"></i>◆ Start (2W)';
+  for (let i = 0; i < CELLS; i++) {
     const prem = PREM[i];
     const p = S.pend.get(i);
     let inner = '', cls = 'cell' + (prem ? ' ' + prem : '');
     if (b[i] !== '.') inner = tileHTML(b[i], (last.has(i) ? ' last' : '') + (S.freshCells.has(i) ? ' fresh' : ''), '');
     else if (p) inner = tileHTML(p.ch, ' pending', `data-tile-id="${p.id}" data-src="board" role="button" tabindex="0" aria-label="Pick up ${p.ch.toUpperCase()}"`);
     else {
-      if (i === CENTER) { inner = '★'; cls += ' star'; }
-      else if (prem) inner = prem;
+      if (CENTERS.includes(i)) { inner = '◆'; cls += ' star'; }
+      else if (prem) inner = PREM_LABEL[prem];
       if (targeting) cls += ' target';
     }
     html += `<div class="${cls}" data-cell="${i}">${inner}</div>`;
@@ -1402,7 +1446,7 @@ function renderSide() {
     else if (e.kind === 'timepass') what = `${nm} ran out of time (pass)`;
     else if (e.kind === 'resume') what = `${nm} resumed the game`;
     return `<li><span class="dot" style="background:${SEATS[e.p] || 'var(--muted)'}"></span><span class="what">${what}</span><span class="n">${e.kind === 'play' ? '+' + (Number(e.score) || 0) : ''}</span></li>`;
-  }).join('') : '<li><span></span><span class="what muted">No moves yet. The first word must cover the star.</span><span></span></li>';
+  }).join('') : `<li><span></span><span class="what muted">No moves yet. ${CENTERS.length > 1 ? 'The first word must cover a ◆ start square.' : 'The first word must cover the ◆ in the middle.'}</span><span></span></li>`;
   let hb = '';
   if (S.role !== 'watch') hb += `<button class="btn small" type="button" data-copywatch>Copy watch link</button>`;
   if (d.hostId === S.me && d.status === 'playing') {
@@ -1458,6 +1502,10 @@ function renderWait() {
       : `<div class="seat open"><span class="dot" style="background:var(--line)"></span>Open seat</div>`;
   }
   $('#seatList').innerHTML = html;
+  const lay = layoutKey(d.layout);
+  $('#layoutBox').innerHTML = d.hostId === S.me
+    ? `<h2>Board</h2><div class="timers">${Object.entries(LAYOUTS).map(([k, l]) => `<button class="btn small" type="button" data-layout="${k}" aria-pressed="${k === lay}">${l.label}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:13px">${LAYOUTS[lay].help}</p>`
+    : `<h2>Board</h2><p style="margin:0">${esc(LAYOUTS[lay].label)}</p><p class="muted" style="margin:0;font-size:13px">${LAYOUTS[lay].help}</p>`;
   const choice = TIMERS[d.timerChoice] ? d.timerChoice : 'off';
   $('#timerBox').innerHTML = d.hostId === S.me
     ? `<h2>Timer</h2><div class="timers">${Object.entries(TIMERS).map(([k, t]) => `<button class="btn small" type="button" data-timer="${k}" aria-pressed="${k === choice}">${t.label}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:13px">${TIMER_HELP[choice]}</p>`
@@ -1478,6 +1526,7 @@ const TIMER_HELP = {
   standard: 'Each player has 25 minutes for the whole game, plus 10 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
   long: 'Each player has 45 minutes for the whole game, plus 15 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
 };
+$('#layoutBox').addEventListener('click', e => { const b = e.target.closest('[data-layout]'); if (b) act({ kind: 'layout', choice: b.dataset.layout }); });
 $('#timerBox').addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (b) act({ kind: 'timer', choice: b.dataset.timer }); });
 $('#waitActions').addEventListener('click', e => {
   const id = e.target.closest('button')?.id;

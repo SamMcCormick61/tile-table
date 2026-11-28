@@ -1,12 +1,13 @@
 # Tile Table
 
-A crossword tile game for 2 to 4 players, each on their own device. Standard 15×15 board, 100 tiles, official scoring, and the TWL06 tournament word list.
+A crossword tile game for 2 to 4 players, each on their own device. Two boards to pick from, official-style scoring, and the TWL06 tournament word list.
 
 **Play:** https://sammccormick61.github.io/tile-table/
 
 ## How it works
 
 - The host taps **Start a new table** and shares the four-letter code (or the invite link).
+- **Board:** in the lobby the host picks the board. **Tile Table 16×16** (the default) has its own premium-square positions, 112 tiles, some different tile values (G 3, H 3, J 9, U 2, V 5, Y 3) and four ◆ start squares in the middle with no bonus; the first word must cover one of them. **Classic 15×15** has the standard positions, 100 tiles and the standard values. Both use the same labels and colours: 3W plum, 2W coral, 3L teal, 2L mint. Games saved before v8 resume on Classic.
 - Friends open the page, type their name and the code, and join. No accounts needed.
 - Anyone can **watch** with the code (or a watch link): they see the board, scores, timers and moves, but never anyone's tiles, and they don't take a seat. On a wide screen such as a TV, the board and scores fill the screen and each move is announced in a big banner.
 - **Quick chat:** tap 💬 next to your tiles to send a preset message or emoji (Well done!, I was going there!, 😠, 😄 and more). It pops up over the board for everyone, watchers included, for 5 seconds. Each player can send one every 3 seconds.
