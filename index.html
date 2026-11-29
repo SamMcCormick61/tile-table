@@ -103,6 +103,8 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: u
 .seat.open { border-style: dashed; background: transparent; color: var(--muted); }
 .seat.sit { border: 1px dashed var(--accent); background: transparent; color: var(--ink); font-weight: 600; text-align: left; width: 100%; }
 .seat.sit:hover { background: var(--panel-2); }
+.seat .x { margin-left: auto; flex: none; }
+.seat.asking { border-style: dashed; }
 .seat .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 
@@ -340,6 +342,7 @@ body.tv .clk { font-size: inherit; }
         <div class="seats" id="seatList"></div>
         <div class="stack" id="layoutBox" style="gap:8px"></div>
         <div class="stack" id="timerBox" style="gap:8px"></div>
+        <div class="stack" id="approveBox" style="gap:8px"></div>
         <div class="actions" id="waitActions"></div>
       </div>
     </div>
@@ -418,13 +421,13 @@ body.tv .clk { font-size: inherit; }
 </div>
 <div class="toast" id="toast" hidden></div>
 
-<script src="mqtt.min.js?v=8"></script>
+<script src="mqtt.min.js?v=9"></script>
 <script>
 (() => {
 'use strict';
 const $ = s => document.querySelector(s);
 // Bump APP_VERSION and version.txt together on every release.
-const APP_VERSION = '8';
+const APP_VERSION = '9';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- Rules data ----------
@@ -635,6 +638,7 @@ function applyRules(d, pid, a, dict) {
       const tm = TIMERS[d.timerChoice] || TIMERS.off;
       d.timer = tm.mode ? { mode: tm.mode, main: tm.main || 0, over: tm.over || 0, move: tm.move || 0, label: tm.label } : null;
       d.players = order.map(s => { const rack = bag.slice(-7); bag = bag.slice(0, -7); return { id: s.id, name: s.name, score: 0, rack, clock: d.timer ? d.timer.main + d.timer.over : 0, penalty: 0 }; });
+      d.waiting = [];
       Object.assign(d, { status: 'playing', board: EMPTY, bag, turn: 0, scoreless: 0, log: [], lastMove: null, startedAt: Date.now() });
       return '';
     }
@@ -652,6 +656,34 @@ function applyRules(d, pid, a, dict) {
     }
     case 'leave': {
       if (d.status === 'lobby') d.seats = d.seats.filter(s => s.id !== pid);
+      d.waiting = (d.waiting || []).filter(s => s.id !== pid);
+      return '';
+    }
+    // Host approval of joiners (v9). With it on, newcomers wait in d.waiting until the host lets them in.
+    // Turned-away and removed players go in d.blocked, so they can't ask again at this table.
+    case 'approve': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can change this.';
+      d.approve = !!a.on;
+      if (!d.approve) { for (const w of d.waiting || []) if (d.seats.length < 4) d.seats.push({ id: w.id, name: w.name, joinedAt: Date.now() }); d.waiting = []; }
+      return '';
+    }
+    case 'admit': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can let people in.';
+      const w = (d.waiting || []).find(s => s.id === a.id);
+      if (!w) return 'They are no longer waiting.';
+      if (d.seats.length >= 4) return 'The table is full. Remove someone first.';
+      d.waiting = d.waiting.filter(s => s.id !== a.id);
+      d.seats.push({ id: w.id, name: w.name, joinedAt: Date.now() });
+      return '';
+    }
+    case 'refuse':
+    case 'remove': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can do that.';
+      const id = String(a.id || '');
+      if (!id || id === d.hostId) return "You can't remove yourself.";
+      d.seats = d.seats.filter(s => s.id !== id);
+      d.waiting = (d.waiting || []).filter(s => s.id !== id);
+      d.blocked = [...new Set([...(d.blocked || []), id])].slice(-50);
       return '';
     }
     case 'play': {
@@ -835,6 +867,15 @@ function goHome() {
   document.title = 'Tile Table';
   render();
 }
+// The host turned this player away or removed them. Leave quietly and forget the table on this device.
+function turnedAway(code) {
+  if (S.role !== 'guest' || S.code !== code) return;
+  S.role = null; // so goHome doesn't send a leave
+  store.set('tt-session', null);
+  forgetGame(code);
+  goHome();
+  toast("The host didn't let you in to this table.", 6000);
+}
 function onOffline() {
   if (S.phase === 'table') toast('Connection dropped. Reconnecting…', 4000);
 }
@@ -902,16 +943,23 @@ function onGuestMessage(m) {
   if (m.t === 'hello') {
     if (String(m.v || '1') !== APP_VERSION) { sendToGuest(pid, { t: 'error', msg: `You're on version ${String(m.v || '1').slice(0, 8)} and the host is on version ${APP_VERSION}. Reload the page to update.` }); if (!wasOnline) NET.guests.delete(pid); return; }
     const name = String(m.name || 'Player').trim().slice(0, 16) || 'Player';
+    if ((d.blocked || []).includes(pid)) { NET.guests.delete(pid); sendToGuest(pid, { t: 'blocked' }); return; }
     let changed = false;
     if (d.status === 'lobby') {
       const seat = d.seats.find(s => s.id === pid);
+      const wait = (d.waiting || []).find(s => s.id === pid);
       if (seat) { if (seat.name !== name) { seat.name = name; changed = true; } }
+      else if (d.approve) {
+        if (wait) { if (wait.name !== name) { wait.name = name; changed = true; } }
+        else if ((d.waiting || []).length < 8) { d.waiting = [...(d.waiting || []), { id: pid, name, at: Date.now() }]; changed = true; toast(`${name} wants to join. Let them in from the Seats list.`, 5000); }
+      }
       else if (d.seats.length < 4) { d.seats.push({ id: pid, name, joinedAt: Date.now() }); changed = true; }
     }
     bumpHost(changed);
     sendRack(pid);
     return;
   }
+  if ((d.blocked || []).includes(pid)) { NET.guests.delete(pid); if (m.t !== 'chat') sendToGuest(pid, { t: 'blocked' }); return; }
   if (m.t === 'ping') { if (!wasOnline) { bumpHost(false); sendRack(pid); } return; }
   if (m.t === 'rack?') { sendRack(pid); return; }
   if (m.t === 'chat') { hostChat(pid, m.m); return; }
@@ -1010,6 +1058,7 @@ function startGuest(code, resuming, watch) {
       let d; try { d = JSON.parse(raw); } catch { return; }
       if (!d || d.code !== code) return;
       if (d.appVersion !== APP_VERSION) { showUpdate(`The host is on version ${String(d.appVersion || 'old').slice(0, 8)} and you're on version ${APP_VERSION}. Ask whoever has the older version to reload.`); return; }
+      if (!watch && (d.blocked || []).includes(S.me)) { turnedAway(code); return; }
       const stale = Date.now() - (d.beat || 0) > STALE_MS;
       const inGame = !watch && ((d.seats || []).some(s => s.id === S.me) || (d.players || []).some(p => p.id === S.me));
       if (!NET.gotState && stale && !inGame && !(watch && resuming)) return; // an old table nobody is hosting any more
@@ -1032,6 +1081,7 @@ function startGuest(code, resuming, watch) {
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (m?.t === 'error') { S.busy = false; toast(String(m.msg || 'That did not work.'), 4500); render(); }
       else if (m?.t === 'rack' && !watch) onRack(m);
+      else if (m?.t === 'blocked' && !watch) turnedAway(code);
     }
   });
   c.on('offline', onOffline);
@@ -1501,7 +1551,24 @@ function renderWait() {
     html += s ? `<div class="seat"><span class="dot" style="background:${SEATS[k]}"></span><span class="name">${esc(s.name)}${s.id === S.me ? ' (you)' : ''}${s.id === d.hostId ? ' · host' : ''}${isOnline(s.id) ? '' : ' · offline'}</span></div>`
       : `<div class="seat open"><span class="dot" style="background:var(--line)"></span>Open seat</div>`;
   }
+  const host = d.hostId === S.me && S.role === 'host';
+  if (host) {
+    html = '';
+    for (let k = 0; k < 4; k++) {
+      const s = seats[k];
+      html += s ? `<div class="seat"><span class="dot" style="background:${SEATS[k]}"></span><span class="name">${esc(s.name)}${s.id === S.me ? ' (you)' : ''}${s.id === d.hostId ? ' · host' : ''}${isOnline(s.id) ? '' : ' · offline'}</span>${s.id !== S.me ? `<button class="btn small x" type="button" data-remove="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`
+        : `<div class="seat open"><span class="dot" style="background:var(--line)"></span>Open seat</div>`;
+    }
+  }
+  const waiting = d.waiting || [];
+  if (waiting.length) {
+    html += `<div style="grid-column:1/-1;font-weight:600;margin-top:4px">Asking to join</div>`;
+    html += waiting.map(w => `<div class="seat asking" style="grid-column:1/-1"><span class="name">${esc(w.name)}${w.id === S.me ? ' (you)' : ''}${isOnline(w.id) ? '' : ' · offline'}</span>${host ? `<span class="x" style="display:flex;gap:6px"><button class="btn small primary" type="button" data-admit="${esc(w.id)}" ${seats.length >= 4 ? 'disabled' : ''}>Let in</button><button class="btn small" type="button" data-refuse="${esc(w.id)}">Turn away</button></span>` : ''}</div>`).join('');
+  }
   $('#seatList').innerHTML = html;
+  $('#approveBox').innerHTML = host
+    ? `<h2>Who can join</h2><div class="timers"><button class="btn small" type="button" data-approve="0" aria-pressed="${!d.approve}">Anyone with the code</button><button class="btn small" type="button" data-approve="1" aria-pressed="${!!d.approve}">I approve each player</button></div><p class="muted" style="margin:0;font-size:13px">${d.approve ? "New players wait until you let them in. Players already seated can rejoin any time. Watchers don't need approval." : 'Anyone with the code or invite link takes the next open seat.'}</p>`
+    : d.approve ? `<h2>Who can join</h2><p class="muted" style="margin:0;font-size:13px">The host approves each player.</p>` : '';
   const lay = layoutKey(d.layout);
   $('#layoutBox').innerHTML = d.hostId === S.me
     ? `<h2>Board</h2><div class="timers">${Object.entries(LAYOUTS).map(([k, l]) => `<button class="btn small" type="button" data-layout="${k}" aria-pressed="${k === lay}">${l.label}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:13px">${LAYOUTS[lay].help}</p>`
@@ -1515,6 +1582,7 @@ function renderWait() {
   if (S.role === 'watch') a += `<span class="muted">You're watching. The board appears here when ${esc(d.hostName || 'the host')} starts the game.</span>`;
   else if (d.hostId === S.me) a += `<button class="btn primary" type="button" id="startBtn" ${seats.length >= 2 ? '' : 'disabled'}>${seats.length >= 2 ? `Start game with ${seats.length}` : 'Waiting for players'}</button>`;
   else if (seated) a += `<span class="muted">Waiting for ${esc(d.hostName || 'the host')} to start the game.</span>`;
+  else if (waiting.some(w => w.id === S.me)) a += `<span class="muted">Waiting for ${esc(d.hostName || 'the host')} to let you in…</span>`;
   else a += `<span class="muted">This table is full. You can watch.</span>`;
   a += `<button class="btn" type="button" id="leaveBtn">${S.role === 'watch' ? 'Stop watching' : d.hostId === S.me ? 'Close table' : 'Leave'}</button>`;
   $('#waitActions').innerHTML = a;
@@ -1527,6 +1595,14 @@ const TIMER_HELP = {
   long: 'Each player has 45 minutes for the whole game, plus 15 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
 };
 $('#layoutBox').addEventListener('click', e => { const b = e.target.closest('[data-layout]'); if (b) act({ kind: 'layout', choice: b.dataset.layout }); });
+$('#approveBox').addEventListener('click', e => { const b = e.target.closest('[data-approve]'); if (b) act({ kind: 'approve', on: b.dataset.approve === '1' }); });
+$('#seatList').addEventListener('click', e => {
+  const b = e.target.closest('[data-admit],[data-refuse],[data-remove]'); if (!b) return;
+  if (b.dataset.admit) { act({ kind: 'admit', id: b.dataset.admit }); return; }
+  const id = b.dataset.refuse || b.dataset.remove, kind = b.dataset.refuse ? 'refuse' : 'remove';
+  if (kind === 'remove' && S.armed !== 'rm' + id) { arm('rm' + id, () => {}); toast("Tap Remove again. They won't be able to rejoin this table."); return; }
+  S.armed = null; act({ kind, id });
+});
 $('#timerBox').addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (b) act({ kind: 'timer', choice: b.dataset.timer }); });
 $('#waitActions').addEventListener('click', e => {
   const id = e.target.closest('button')?.id;
