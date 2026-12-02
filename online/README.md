@@ -1,0 +1,28 @@
+# Tile Table Online (work in progress)
+
+The next version of Tile Table: a game server on Cloudflare, a web/PC client and a native Android app, all playing at the same tables. Nothing here changes the current game at the repo root (v9 at https://sammccormick61.github.io/tile-table/), which keeps working as it does today.
+
+## Why a server
+
+In v9 the host's browser runs the game and has to stay open. On an Android phone that breaks as soon as the host switches apps or the screen turns off. Here a small server runs the game instead, so anyone can close the app and come back, and web, app and TV players all join the same tables with the same codes.
+
+## Layout
+
+| Folder | What it holds |
+|---|---|
+| `PROTOCOL.md` | Every message between clients and the server, and the protocol version rule |
+| `SETUP.md` | One-off Cloudflare and GitHub setup |
+| `words/` | Word list for this version |
+| `server/` | Cloudflare Worker plus one Durable Object per table (TypeScript). Holds all game rules |
+| `web/` | Web/PC client, served by the same Worker so web and server always deploy together |
+| `android/` | Native Kotlin + Jetpack Compose app. Open this folder in Android Studio |
+
+## Rules live in one place
+
+Only the server knows the rules, the bag and everyone's racks. The web client and the Android app show the game and send moves; they never check words or work out scores themselves (they ask the server for a score preview). So the two clients can't drift apart on rules.
+
+## Decided
+
+- Android app ID: `uk.co.sammccormick.tiletable`
+- Server: Cloudflare Workers free plan to start
+- Folder: `online/`, separate from the v9 game
