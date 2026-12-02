@@ -23,3 +23,8 @@ new_sqlite_classes = ["Table"]
 type = "Text"
 globs = ["**/*.txt"]
 fallthrough = true
+
+# Keep logs in the Cloudflare dashboard (Observability tab), so play-test problems can be traced.
+# The free plan includes 200,000 log events a day.
+[observability]
+enabled = true
