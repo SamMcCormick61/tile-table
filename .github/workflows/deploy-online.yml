@@ -35,3 +35,5 @@ jobs:
           workingDirectory: online/server
           wranglerVersion: '4.170.0'
           command: deploy
+      # Plays a short game against the live server: two players and a watcher.
+      - run: node test/live.mjs https://tile-table.sammccormick1.workers.dev
