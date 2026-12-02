@@ -13,7 +13,7 @@ In v9 the host's browser runs the game and has to stay open. On an Android phone
 | `PROTOCOL.md` | Every message between clients and the server, and the protocol version rule |
 | `SETUP.md` | One-off Cloudflare and GitHub setup |
 | `words/` | Word list for this version |
-| `server/` | Cloudflare Worker plus one Durable Object per table (TypeScript). Holds all game rules |
+| `server/` | Cloudflare Worker plus one Durable Object per table (JavaScript). Holds all game rules |
 | `web/` | Web/PC client, served by the same Worker so web and server always deploy together |
 | `android/` | Native Kotlin + Jetpack Compose app. Open this folder in Android Studio |
 
@@ -26,3 +26,7 @@ Only the server knows the rules, the bag and everyone's racks. The web client an
 - Android app ID: `uk.co.sammccormick.tiletable`
 - Server: Cloudflare Workers free plan to start
 - Folder: `online/`, separate from the v9 game
+
+## Progress
+
+- `server/src/rules.js`: the v9 rules, copied as they are, plus the pieces the server needs (joining, pause and resume, score preview, public view, clock alarms instead of a 1-second tick). Run the tests with `cd online/server && npm test`.
