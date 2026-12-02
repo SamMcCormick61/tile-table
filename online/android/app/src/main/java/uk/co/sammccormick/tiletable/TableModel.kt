@@ -335,6 +335,40 @@ class TableModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
+    /** Drag and drop: put a rack tile (or a tile lifted off the board) on square i. Returns true if a blank needs a letter. */
+    fun dropTile(tileId: Int, i: Int, blankLetter: Char? = null): Boolean {
+        val s = _ui.value; val g = s.game ?: return false
+        if (!s.playing || s.myIndex < 0 || s.swapMode) return false
+        if (g.board.getOrElse(i) { 'x' } != '.') return false
+        val tile = s.rack.firstOrNull { it.id == tileId } ?: return false
+        if (tile.ch == '?' && blankLetter == null) return true
+        val p = if (tile.ch == '?') Pending(tile.id, blankLetter!!.lowercaseChar(), true) else Pending(tile.id, tile.ch, false)
+        // A tile already on that square goes back to the rack.
+        _ui.update { st -> st.copy(pending = st.pending.filterValues { it.tileId != tileId } + (i to p), selected = null) }
+        requestPreview()
+        return false
+    }
+
+    /** Picks up a tile placed (but not yet played) on square i, so it can be dragged somewhere else. */
+    fun liftPending(i: Int): Int? {
+        val p = _ui.value.pending[i] ?: return null
+        _ui.update { it.copy(pending = it.pending - i, selected = null) }
+        requestPreview()
+        return p.tileId
+    }
+
+    /** Moves a tile to another spot in the rack (index among the tiles showing in the rack). */
+    fun moveInRack(tileId: Int, toIndex: Int) {
+        _ui.update { st ->
+            val tile = st.rack.firstOrNull { it.id == tileId } ?: return@update st
+            val shown = visibleRack(st).filter { it.id != tileId }
+            val at = toIndex.coerceIn(0, shown.size)
+            val newShown = shown.toMutableList().apply { add(at, tile) }
+            val hidden = st.rack.filter { t -> newShown.none { it.id == t.id } }
+            st.copy(rack = newShown + hidden, selected = null)
+        }
+    }
+
     fun recall() { _ui.update { it.copy(pending = emptyMap(), selected = null, preview = null) } }
     fun shuffle() { _ui.update { it.copy(rack = it.rack.shuffled()) } }
 

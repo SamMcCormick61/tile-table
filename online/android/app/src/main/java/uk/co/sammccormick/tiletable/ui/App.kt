@@ -55,6 +55,15 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import uk.co.sammccormick.tiletable.BuildConfig
 import uk.co.sammccormick.tiletable.CHAT
@@ -301,15 +310,29 @@ private fun Choice(label: String, on: Boolean, onClick: () -> Unit) {
 @Composable
 private fun GameView(model: TableModel, s: UiState, g: Game) {
     var blankFor by remember { mutableIntStateOf(-1) }
+    var blankTile by remember { mutableIntStateOf(-1) } // -1: the blank was placed by tapping, not dragging
     var chatOpen by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(g.timer != null) { while (g.timer != null) { now = System.currentTimeMillis(); delay(500) } }
+    val drag = remember { DragState() }
+    drag.boardN = g.layout.n
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    // Where a dragged tile ends up: a square on the board, a spot in the rack, or (anywhere else) back to the rack.
+    val drop: (Int, Offset) -> Unit = { id, p ->
+        val i = drag.cellAt(p)
+        if (i >= 0) { if (model.dropTile(id, i)) { blankFor = i; blankTile = id } }
+        else if (drag.rack.contains(p)) {
+            val count = maxOf(1, model.visibleRack(model.ui.value).size)
+            model.moveInRack(id, ((p.x - drag.rack.left) / drag.rack.width * count).toInt())
+        }
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         StatusPill(s, g)
-        Board(s, g) { i -> if (model.tapCell(i)) blankFor = i }
+        Board(s, g, drag, model, drop) { i -> if (model.tapCell(i)) { blankFor = i; blankTile = -1 } }
         if (s.myIndex >= 0 && g.status == "playing") {
             PreviewLine(s)
-            Rack(model, s, g)
+            Rack(model, s, g, drag, drop)
             Controls(model, s, onChat = { chatOpen = true })
         }
         if (g.status == "done") Final(g, s)
@@ -321,7 +344,19 @@ private fun GameView(model: TableModel, s: UiState, g: Game) {
         }
         Spacer(Modifier.height(24.dp))
     }
-    if (blankFor >= 0) BlankPicker({ blankFor = -1 }) { ch -> model.tapCell(blankFor, ch); blankFor = -1 }
+    // The tile being dragged, drawn above everything.
+    drag.tileId?.let {
+        val density = LocalDensity.current
+        val half = with(density) { 22.dp.toPx() }
+        Box(Modifier.offset { IntOffset((drag.point.x - origin.x - half).roundToInt(), (drag.point.y - origin.y - half).roundToInt()) }) {
+            TileFace(drag.ch, g.layout.values[drag.ch] ?: 0, 44.dp, selected = true)
+        }
+    }
+    }
+    if (blankFor >= 0) BlankPicker({ blankFor = -1 }) { ch ->
+        if (blankTile >= 0) model.dropTile(blankTile, blankFor, ch) else model.tapCell(blankFor, ch)
+        blankFor = -1
+    }
     if (chatOpen) ChatPicker({ chatOpen = false }) { model.chat(it); chatOpen = false }
 }
 
@@ -341,13 +376,23 @@ private fun StatusPill(s: UiState, g: Game) {
 }
 
 @Composable
-private fun Board(s: UiState, g: Game, onTap: (Int) -> Unit) {
+private fun Board(s: UiState, g: Game, drag: DragState, model: TableModel, drop: (Int, Offset) -> Unit, onTap: (Int) -> Unit) {
     val n = g.layout.n
-    Column(Modifier.fillMaxWidth().aspectRatio(1f).background(TT.frame, RoundedCornerShape(10.dp)).padding(4.dp)) {
+    Column(Modifier.fillMaxWidth().aspectRatio(1f).background(TT.frame, RoundedCornerShape(10.dp)).padding(4.dp)
+        .onGloballyPositioned { drag.board = it.boundsInRoot() }) {
         for (r in 0 until n) Row(Modifier.weight(1f)) {
             for (c in 0 until n) {
                 val i = r * n + c
-                Box(Modifier.weight(1f).fillMaxSize().padding(0.75.dp).clickable { onTap(i) }) { Cell(s, g, i) }
+                // Tiles you've placed but not played can be dragged to another square or back to the rack.
+                // Only those squares take drags, so swiping elsewhere on the board still scrolls the page.
+                val canDrag = i in s.pending || (drag.tileId != null && drag.from == i)
+                Box(Modifier.weight(1f).fillMaxSize().padding(0.75.dp)
+                    .then(if (canDrag) Modifier.dragTile(drag, i, start = {
+                        val p = model.ui.value.pending[i]
+                        if (p == null) null else { drag.from = i; model.liftPending(i)?.let { id -> id to (if (p.blank) '?' else p.ch) } }
+                    }, drop = drop) else Modifier)
+                    .clickable { onTap(i) }
+                    .border(2.dp, if (drag.hover == i) TT.accent else Color.Transparent, RoundedCornerShape(3.dp))) { Cell(s, g, i) }
             }
         }
     }
@@ -379,7 +424,7 @@ private fun PreviewLine(s: UiState) {
     val p = s.preview
     val text = when {
         s.swapMode -> "Tap the tiles to swap, then tap Swap."
-        s.pending.isEmpty() -> if (s.myTurn) "Tap a tile, then a square." else "You can arrange tiles while you wait."
+        s.pending.isEmpty() -> if (s.myTurn) "Drag tiles onto the board, or tap a tile then a square." else "You can arrange tiles while you wait."
         p == null -> "…"
         !p.ok -> p.reason
         p.bad.isNotEmpty() -> "Not in the word list: ${p.bad.joinToString(", ")}"
@@ -390,10 +435,15 @@ private fun PreviewLine(s: UiState) {
 }
 
 @Composable
-private fun Rack(model: TableModel, s: UiState, g: Game) {
+private fun Rack(model: TableModel, s: UiState, g: Game, drag: DragState, drop: (Int, Offset) -> Unit) {
     val tiles = model.visibleRack(s)
-    Row(Modifier.fillMaxWidth().background(TT.ledge, RoundedCornerShape(12.dp)).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-        for (t in tiles) Box(Modifier.weight(1f, fill = false).clickable { model.selectTile(t.id) }) {
+    Row(Modifier.fillMaxWidth().background(TT.ledge, RoundedCornerShape(12.dp)).padding(8.dp)
+        .onGloballyPositioned { drag.rack = it.boundsInRoot() },
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+        for (t in tiles) Box(Modifier.weight(1f, fill = false)
+            .alpha(if (drag.tileId == t.id) 0.25f else 1f)
+            .dragTile(drag, t.id, start = { if (model.ui.value.swapMode) null else { drag.from = -1; t.id to t.ch } }, drop = drop)
+            .clickable { model.selectTile(t.id) }) {
             TileFace(t.ch, g.layout.values[t.ch] ?: 0, 44.dp, selected = s.selected == t.id || t.id in s.swapSel)
         }
     }
