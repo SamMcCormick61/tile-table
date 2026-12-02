@@ -50,8 +50,11 @@ code=$(echo "$lobby" | grep -oE 'Table [A-Z]{4}' | head -1 | cut -c7-10)
 node smoke-guest.mjs "$code" 120 &
 sleep 5
 # The Start button is at the bottom of the lobby: scroll down to it.
-adb shell input swipe 540 1800 540 300 400
+read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr x ' ')
+echo "Screen ${W}x${H}"
+adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 5)) 400
 sleep 2
+echo "After scroll: $(texts)"
 tap "Start the game"
 sleep 6
 shot 3-game
