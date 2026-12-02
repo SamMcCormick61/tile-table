@@ -71,11 +71,11 @@ def box(a): return list(map(int, re.findall(r'\d+', a['bounds'])))
 letters = [box(a) for a in nodes if re.fullmatch(r'[A-Z]', a.get('text', ''))]
 letters.sort(key=lambda b: -b[1])
 fx, fy = (letters[0][0] + letters[0][2]) // 2, (letters[0][1] + letters[0][3]) // 2
-# The board: the widest square-ish node.
-squares = [box(a) for a in nodes if a.get('bounds')]
-squares = [b for b in squares if abs((b[2]-b[0]) - (b[3]-b[1])) < 20 and b[2]-b[0] > 500]
-b = min(squares, key=lambda b: b[2]-b[0])
-print(fx, fy, (b[0]+b[2])//2, (b[1]+b[3])//2 + 40)
+# The board: the area covered by the premium-square labels (2W, 3L, ...).
+prem = [box(a) for a in nodes if re.fullmatch(r'[23][WL]', a.get('text', ''))]
+x1 = min(b[0] for b in prem); x2 = max(b[2] for b in prem); y1 = min(b[1] for b in prem); y2 = max(b[3] for b in prem)
+# Aim a little below the middle: the dragged tile is held just above the finger.
+print(fx, fy, (x1 + x2) // 2, (y1 + y2) // 2 + (y2 - y1) // 8)
 PY
 )
 echo "Drag from $fx,$fy to $tx,$ty"
