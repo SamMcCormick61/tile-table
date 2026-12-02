@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.TileTable" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/table</item>
+        <item name="android:statusBarColor">@color/table</item>
+        <item name="android:navigationBarColor">@color/table</item>
+    </style>
+    <color name="table">#FF2A1A12</color>
+    <color name="tile">#FFF7E9C8</color>
+</resources>
