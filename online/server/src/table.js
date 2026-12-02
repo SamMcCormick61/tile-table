@@ -72,6 +72,7 @@ export class Table extends DurableObject {
       await this.changed();
       return;
     }
+    if (m.t === 'rack?') return this.sendRack(ws);
     if (m.t === 'preview') return send(ws, { t: 'preview', ...R.preview(d, me.id, m.placed, dict()) });
     if (m.t === 'chat') {
       const p = (d.players || []).findIndex(x => x.id === me.id);

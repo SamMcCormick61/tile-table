@@ -17,6 +17,7 @@ The server and the web client share one address, for now `https://tile-table.<su
 | `GET /api/tables/CODE` | Short summary for the "Your games" list: status, players, scores, whose turn, last activity |
 | `GET /api/version` | `{ proto, minProto, app }`, so a client can check before connecting |
 | `wss://…/t/CODE/ws` | The live connection for one table |
+| `/words.txt` | The word list, so the web client can colour words as you place tiles. The server still checks every move |
 | `/.well-known/assetlinks.json` | Lets Android open invite links straight in the app |
 
 Invite links change from v9's `#join=CODE` to `/t/CODE` because Android can only open links in an app by their path, not by the part after `#`. Table codes keep the v9 style (four letters).
@@ -40,6 +41,7 @@ All messages are JSON with a `t` field. One WebSocket per device per table.
 | `act` | `action` | A game action, same kinds as v9 (below) |
 | `preview` | `placed` | Tiles placed but not yet played. Server answers with the score, or why it isn't a valid move. Doesn't change the game |
 | `chat` | `m` | Quick chat preset number (0 to 11, same list as v9) |
+| `rack?` | | Ask for your rack again (if it went missing). Server answers with `rack` |
 | `ping` | | Keep-alive. The server answers `pong` without waking the game up, which costs nothing |
 
 Action kinds (unchanged from v9): `start`, `timer`, `layout`, `approve`, `admit`, `refuse`, `remove`, `leave`, `play`, `pass`, `swap`, `skip`, `end`, `pause`. New: `resume` (reopen a paused game).

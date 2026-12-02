@@ -2,18 +2,1616 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tile Table</title>
+<meta name="description" content="A crossword tile game for 2 to 4 players, each on their own device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='5' fill='%23e8cf9a'/%3E%3Ctext x='15' y='23' font-family='sans-serif' font-weight='700' font-size='19' text-anchor='middle' fill='%232b1c10'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&family=Jost:wght@500;600&display=swap">
 <style>
-  :root { color-scheme: light dark; --bg: #f7f3ec; --fg: #2b2622; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1d1a17; --fg: #efe8dd; } }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg); font: 17px/1.5 system-ui, sans-serif; padding: 16px; box-sizing: border-box; text-align: center; }
+/* Layout: a walnut games table; the board sits center stage with the rack on a ledge below it and the scorepad to the side. */
+:root {
+  --table: #2a1a12; --table-glow: #4a2e1e; --grain: rgba(255,240,220,.025); --grain-dark: rgba(0,0,0,.06);
+  --ink: #f3e9d8; --muted: #bba98f; --line: #4d3628; --panel: #33221a; --panel-2: #3f2b20;
+  --frame: #163a35; --frame-edge: #0f2a26; --cell: #c9ccb0; --cell-ink: #5d6450;
+  --tw: #6b2d5c; --dw: #e8836b; --tl: #1f7a73; --dl: #a8dccb; --start: #f2b84b;
+  --tw-ink: #fbeaf3; --dw-ink: #4a1d12; --tl-ink: #e6fbf7; --dl-ink: #174a40; --start-ink: #3b2606;
+  --tile-1: #f7e9c8; --tile-2: #e2c690; --tile-ink: #2b1c10; --tile-edge: #a9844d; --blank-ink: #a4581c;
+  --ledge-1: #6a4429; --ledge-2: #3e2717;
+  --accent: #f2b84b; --accent-ink: #2b1c10; --good: #7bd69a; --bad: #ff8f7d;
+  --seat-0: #f2b84b; --seat-1: #5cc8b5; --seat-2: #f08a6c; --seat-3: #b3a5f5;
+  --shadow: rgba(0,0,0,.45); --scrim: rgba(20,12,8,.72);
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --f-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --f-tile: "Jost", "Futura", "Century Gothic", "Avenir Next", sans-serif;
+  color-scheme: dark;
+}
+html, body { min-height: 100%; }
+body { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+body {
+  background-color: var(--table);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% 0%, var(--table-glow), transparent 70%),
+    repeating-linear-gradient(91deg, var(--grain) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(89deg, var(--grain-dark) 0 1px, transparent 1px 14px);
+  background-attachment: fixed;
+  color: var(--ink); font: 15px/1.5 var(--f-body);
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 14px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.mark { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); background: none; border: 0; padding: 0; }
+.mark .minis { display: flex; gap: 3px; }
+.mini { width: 26px; height: 26px; border-radius: 4px; background: linear-gradient(150deg, var(--tile-1), var(--tile-2));
+  box-shadow: inset 0 -2px 0 var(--tile-edge), 0 2px 3px var(--shadow); color: var(--tile-ink);
+  font: 600 16px/26px var(--f-tile); text-align: center; position: relative; }
+.mini i { position: absolute; right: 2px; bottom: -3px; font: 600 7px var(--f-tile); font-style: normal; }
+.mark span.word { font: 800 24px/1 var(--f-display); letter-spacing: -.01em; }
+.who { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; color: var(--ink); }
+.chip code { font: 600 13px var(--f-tile); letter-spacing: .14em; }
+
+/* Generic */
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h2 { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 0 16px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font-weight: 600; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.07); }
+.btn.warn { border-color: var(--bad); color: var(--bad); }
+.btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+.input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--table); color: var(--ink); width: 100%; }
+.input.code { font: 600 18px var(--f-tile); letter-spacing: .3em; text-transform: uppercase; }
+.muted { color: var(--muted); }
+.notice { border: 1px dashed var(--accent); color: var(--ink); padding: 12px 14px; border-radius: 10px; background: var(--panel); }
+
+/* Lobby */
+.hero { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 22px; }
+.hero h1 { font-size: clamp(30px, 6vw, 52px); font-weight: 800; letter-spacing: -.02em; line-height: 1.02; }
+.hero p { margin: 0; color: var(--muted); max-width: 60ch; }
+.lobby { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.row { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.row > .field { flex: 1 1 160px; min-width: 0; }
+.list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); min-width: 0; }
+.list li .info { min-width: 0; display: flex; flex-direction: column; }
+.list li .info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list li .info span { font-size: 13px; color: var(--muted); }
+.empty { color: var(--muted); font-size: 14px; padding: 6px 0; }
+
+/* Waiting room */
+.waiting { max-width: 560px; margin: 10px auto; display: flex; flex-direction: column; gap: 16px; }
+.bigcode { display: flex; gap: 8px; justify-content: center; }
+.bigcode .mini { width: 52px; height: 52px; font-size: 32px; line-height: 52px; border-radius: 8px; box-shadow: inset 0 -4px 0 var(--tile-edge), 0 4px 8px var(--shadow); }
+.seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.seat { padding: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); display: flex; align-items: center; gap: 10px; min-width: 0; }
+.seat.open { border-style: dashed; background: transparent; color: var(--muted); }
+.seat.sit { border: 1px dashed var(--accent); background: transparent; color: var(--ink); font-weight: 600; text-align: left; width: 100%; }
+.seat.sit:hover { background: var(--panel-2); }
+.seat .x { margin-left: auto; flex: none; }
+.seat.asking { border-style: dashed; }
+.seat .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+
+/* Game */
+.game { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+@media (max-width: 940px) { .game { grid-template-columns: minmax(0, 1fr); } }
+.play-col { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.turnline { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; font-weight: 600; text-align: center; }
+.turnline .pill { padding: 5px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-family: var(--f-display); font-weight: 800; letter-spacing: .02em; }
+.turnline .pill.wait { background: var(--panel); color: var(--ink); border: 1px solid var(--line); font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { .turnline .pill.go { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(242,184,75,.18); } }
+
+.board-wrap { width: 100%; max-width: min(720px, max(340px, calc(100dvh - 320px))); container-type: inline-size; }
+.board { display: grid; grid-template-columns: repeat(var(--n, 15), minmax(0, 1fr)); gap: .4cqw; padding: 1.8cqw; border-radius: 2cqw;
+  background: linear-gradient(160deg, var(--frame), var(--frame-edge)); box-shadow: 0 2.2cqw 4cqw var(--shadow), inset 0 0 0 .3cqw rgba(255,255,255,.06); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.cell { aspect-ratio: 1; border-radius: .6cqw; background: var(--cell); position: relative; display: grid; place-items: center;
+  font: 700 1.7cqw/1 var(--f-body); letter-spacing: .04em; color: var(--cell-ink); box-shadow: inset 0 .25cqw .4cqw rgba(0,0,0,.18); }
+.cell.TW { background: var(--tw); color: var(--tw-ink); }
+.cell.DW { background: var(--dw); color: var(--dw-ink); }
+.cell.TL { background: var(--tl); color: var(--tl-ink); }
+.cell.DL { background: var(--dl); color: var(--dl-ink); }
+.cell.star { font-size: 2.6cqw; }
+.cell.star:not(.DW) { background: var(--start); color: var(--start-ink); }
+.board.big .cell { font-size: 1.6cqw; }
+.board.big .cell.star { font-size: 2.4cqw; }
+.board.big .tile { font-size: 3.6cqw; }
+.board.big .tile i { font-size: 1.4cqw; }
+.cell.hover { outline: .4cqw solid var(--accent); outline-offset: -.2cqw; }
+.cell.target { cursor: pointer; }
+.cell.target:hover { filter: brightness(1.08); }
+
+.tile { position: absolute; inset: 4%; border-radius: 14%; display: grid; place-items: center;
+  background: linear-gradient(150deg, var(--tile-1) 10%, var(--tile-2));
+  box-shadow: inset 0 -.45cqw 0 var(--tile-edge), inset 0 .2cqw 0 rgba(255,255,255,.55), 0 .35cqw .55cqw var(--shadow);
+  color: var(--tile-ink); font: 600 3.8cqw/1 var(--f-tile); }
+.tile b { font-weight: 600; transform: translateY(-4%); }
+.tile i { position: absolute; right: 9%; bottom: 7%; font: 600 1.5cqw/1 var(--f-tile); font-style: normal; }
+.tile.blank b { color: var(--blank-ink); }
+.tile.pending { box-shadow: inset 0 -.45cqw 0 var(--tile-edge), 0 0 0 .45cqw var(--accent), 0 .8cqw 1.2cqw var(--shadow); transform: translateY(-4%); cursor: grab; touch-action: none; }
+.tile.last { box-shadow: inset 0 -.45cqw 0 var(--tile-edge), 0 0 0 .35cqw rgba(242,184,75,.75), 0 .35cqw .55cqw var(--shadow); }
+@media (prefers-reduced-motion: no-preference) { .tile.fresh { animation: drop .35s ease-out; } }
+@keyframes drop { from { transform: translateY(-30%) scale(1.15); opacity: .2; } }
+
+/* Rack */
+.rack-area { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 10px; }
+.ledge { --s: clamp(36px, calc((100vw - 92px) / 7), 58px);
+  display: flex; justify-content: center; align-items: center; gap: 6px; min-height: calc(var(--s) + 22px); padding: 10px;
+  border-radius: 14px; background: linear-gradient(180deg, var(--ledge-1), var(--ledge-2)); box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 8px 18px var(--shadow); touch-action: none; }
+.rtile { width: var(--s); height: var(--s); position: relative; display: grid; place-items: center; border-radius: 12%; border: 0; padding: 0;
+  background: linear-gradient(150deg, var(--tile-1) 10%, var(--tile-2)); color: var(--tile-ink);
+  box-shadow: inset 0 -4px 0 var(--tile-edge), inset 0 2px 0 rgba(255,255,255,.55), 0 4px 6px var(--shadow);
+  font: 600 calc(var(--s) * .56)/1 var(--f-tile); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform .12s; }
+.rtile i { position: absolute; right: 9%; bottom: 6%; font: 600 calc(var(--s) * .2)/1 var(--f-tile); font-style: normal; }
+.rtile.sel { transform: translateY(-8px); box-shadow: inset 0 -4px 0 var(--tile-edge), 0 0 0 3px var(--accent), 0 10px 12px var(--shadow); }
+.rtile.swap { transform: translateY(-8px); box-shadow: inset 0 -4px 0 var(--tile-edge), 0 0 0 3px var(--seat-1), 0 10px 12px var(--shadow); }
+.rtile.dragging { opacity: .25; }
+.rtile.blank::after { content: "blank"; position: absolute; bottom: 8%; font: 600 calc(var(--s) * .16)/1 var(--f-body); color: var(--blank-ink); letter-spacing: .04em; }
+.rack-empty { color: var(--muted); font-size: 14px; }
+.ghost { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; --s: 58px; transform: translate(-50%, -60%) scale(1.08) rotate(-3deg); filter: drop-shadow(0 10px 14px var(--shadow)); }
+
+.preview { min-height: 30px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; font-size: 14px; }
+.wchip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font: 600 13px var(--f-tile); letter-spacing: .06em; }
+.wchip.ok { border-color: var(--good); }
+.wchip.ok::before { content: "✓"; color: var(--good); }
+.wchip.bad { border-color: var(--bad); color: var(--bad); }
+.wchip.bad::before { content: "✕"; }
+.wchip em { font-style: normal; color: var(--muted); font-family: var(--f-body); letter-spacing: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.actions .btn.primary { min-width: 120px; }
+
+/* Side panel */
+.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.scores { display: flex; flex-direction: column; gap: 8px; }
+.score { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid transparent; }
+.score.now { border-color: var(--accent); }
+.score .nm { min-width: 0; display: flex; flex-direction: column; }
+.score .nm strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score .nm span { font-size: 12px; color: var(--muted); }
+.score .pts { font: 800 24px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.bagline { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--muted); }
+.bagline strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; font-size: 14px; }
+.log li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
+.log li .dot { width: 8px; height: 8px; transform: translateY(-1px); }
+.log li .what { min-width: 0; overflow-wrap: anywhere; }
+.log li .what b { font-family: var(--f-tile); font-weight: 600; letter-spacing: .05em; }
+.log li .n { font-variant-numeric: tabular-nums; font-weight: 700; }
+.hostbox { display: flex; flex-wrap: wrap; gap: 8px; }
+.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; font-size: 12px; color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 14px; border-radius: 3px; flex: none; }
+
+/* Overlays */
+.overlay { position: fixed; inset: 0; z-index: 70; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; width: min(100%, 440px); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px var(--shadow); }
+.dialog h3 { font-size: 22px; }
+.letters { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.letters button { --s: 100%; aspect-ratio: 1; width: 100%; height: auto; font-size: clamp(16px, 5vw, 24px); }
+.final { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.final li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; }
+.final li strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.final li .pts { font: 800 22px var(--f-display); font-variant-numeric: tabular-nums; }
+.final li .adj { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 80;
+  background: var(--ink); color: var(--table); padding: 10px 16px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px var(--shadow); max-width: calc(100vw - 32px); text-align: center; }
+.clk { font: 600 12px var(--f-tile); letter-spacing: .03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.clk.ot, .pen { color: var(--bad); }
+.pen { font-weight: 700; }
+.myclock { font: 700 15px var(--f-tile); font-variant-numeric: tabular-nums; letter-spacing: .03em; }
+.myclock.ot { color: var(--bad); }
+.timers { display: flex; flex-wrap: wrap; gap: 6px; }
+.timers .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.foot { margin-top: 28px; font-size: 12px; color: var(--muted); text-align: center; }
+.ver { font: 600 11px var(--f-body); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; letter-spacing: .04em; }
+.update { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.update .btn { background: var(--accent-ink); color: var(--accent); border-color: var(--accent-ink); }
+
+/* Watch mode: read-only view of the board and scores, laid out to fill a TV when the screen is wide. */
+.board-wrap { position: relative; }
+.banner { position: absolute; left: 50%; top: 6%; z-index: 5; transform: translateX(-50%); max-width: 92%; display: flex; align-items: center; gap: .6em;
+  width: max-content; padding: .55em 1.1em; border-radius: 999px; background: var(--ink); color: var(--table); box-shadow: 0 1.5cqw 4cqw var(--shadow);
+  font: 700 clamp(15px, 3.4cqw, 34px)/1.2 var(--f-body); text-align: center; pointer-events: none; }
+.banner b { font-family: var(--f-tile); font-weight: 600; letter-spacing: .05em; }
+.banner .dot { width: .7em; height: .7em; }
+@media (prefers-reduced-motion: no-preference) {
+  .banner { animation: bannerIn .35s ease-out; }
+  body.tv .tile.fresh { animation: drop .35s ease-out, glow 2.4s ease-in-out 3; }
+}
+@keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -30%); } }
+@keyframes glow { 50% { box-shadow: inset 0 -.45cqw 0 var(--tile-edge), 0 0 0 .5cqw var(--accent), 0 0 3cqw .6cqw rgba(242,184,75,.8); } }
+/* Quick chat: preset messages that pop up over the board for 5 seconds. */
+.chats { position: absolute; left: 50%; top: 4%; z-index: 6; transform: translateX(-50%); width: max-content; max-width: 94%;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+body.tv .chats { top: auto; bottom: 5%; }
+.chat { display: flex; align-items: center; gap: .5em; padding: .45em 1em; border-radius: 18px; background: var(--panel); color: var(--ink);
+  border: 2px solid var(--c, var(--line)); box-shadow: 0 8px 24px var(--shadow); font: 700 clamp(15px, 3.2cqw, 30px)/1.2 var(--f-body); max-width: 100%; }
+.chat .who { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
+.chat .em { font-size: 1.35em; line-height: 1; }
+.chat.bye { opacity: 0; transition: opacity .4s; }
+body.tv .chat { font-size: clamp(18px, 3.6cqw, 40px); }
+@media (prefers-reduced-motion: no-preference) {
+  .chat { animation: chatIn .3s cubic-bezier(.2,1.4,.4,1); }
+  .score.talk { animation: wiggle .5s ease-in-out 2; }
+}
+@keyframes chatIn { from { opacity: 0; transform: scale(.6); } }
+@keyframes wiggle { 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
+.score.talk { border-color: var(--accent); }
+.chatgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.chatgrid button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; min-height: 48px; }
+.chatgrid .em { font-size: 22px; line-height: 1; }
+body.tv .wrap { max-width: none; padding-block: 10px 16px; }
+body.tv .foot, body.tv #legendCard { display: none; }
+body.tv .top { margin-bottom: 10px; }
+body.tv .chip { font-size: clamp(13px, 1.8vh, 20px); }
+body.tv .chip code { font-size: 1.15em; }
+body.tv .clk { font-size: inherit; }
+@media (min-width: 941px) {
+  body.tv .game { grid-template-columns: auto minmax(300px, 460px); justify-content: center; align-items: center; gap: 2.5vw; }
+  body.tv .board-wrap { width: min(calc(100dvh - 160px), calc(100vw - 580px)); max-width: none; }
+  body.tv .play-col { gap: 1.2vh; }
+  body.tv .turnline { font-size: clamp(16px, 2.6vh, 30px); }
+  body.tv .side { gap: 1.6vh; }
+  body.tv .side h2 { font-size: clamp(14px, 1.7vh, 20px); }
+  body.tv .score { grid-template-columns: clamp(12px, 1.6vh, 20px) minmax(0, 1fr) auto; padding: 1.4vh 18px; }
+  body.tv .score .dot { width: clamp(12px, 1.6vh, 20px); height: clamp(12px, 1.6vh, 20px); }
+  body.tv .score .nm strong { font-size: clamp(18px, 2.8vh, 34px); line-height: 1.2; }
+  body.tv .score .nm span { font-size: clamp(13px, 1.8vh, 22px); }
+  body.tv .score .pts { font-size: clamp(30px, 5.6vh, 68px); }
+  body.tv .bagline { font-size: clamp(14px, 1.9vh, 22px); }
+  body.tv .log { max-height: 28vh; font-size: clamp(14px, 1.9vh, 22px); }
+  body.tv .myclock { font-size: 1em; }
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>Tile Table Online</h1>
-  <p>The new version is being built. Until it's ready, play at <a href="https://sammccormick61.github.io/tile-table/">sammccormick61.github.io/tile-table</a>.</p>
-</main>
+<div class="wrap">
+  <div class="update" id="updateBar" hidden><span id="updateMsg"></span><button class="btn small" type="button" id="reloadBtn">Reload now</button></div>
+  <header class="top">
+    <button class="mark" id="homeBtn" type="button" aria-label="Tile Table home">
+      <span class="minis" aria-hidden="true"><span class="mini">T<i>1</i></span><span class="mini">I<i>1</i></span><span class="mini">L<i>1</i></span><span class="mini">E<i>1</i></span></span>
+      <span class="word">Table</span>
+      <span class="ver" id="verTag"></span>
+    </button>
+    <div class="who" id="whoBar"></div>
+  </header>
+
+  <section id="lobbyView">
+    <div class="hero">
+      <h1>Pull up a chair.</h1>
+      <p>Two to four players, each on their own device. Play on our own 16×16 Tile Table board or the classic 15×15 one, with the tournament word list. No sign-up needed.</p>
+    </div>
+    <div class="lobby">
+      <div class="card stack">
+        <h2>Your name</h2>
+        <div class="field">
+          <label for="nick">Shown to the other players</label>
+          <input class="input" id="nick" maxlength="16" placeholder="e.g. Sam" autocomplete="nickname">
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Host a game</h2>
+        <button class="btn primary" id="createBtn" type="button">Start a new table</button>
+        <p class="muted" style="margin:0;font-size:13px">You get a four-letter code to share. Your browser runs the game, so keep this page open until you finish playing.</p>
+      </div>
+      <div class="card stack">
+        <h2>Join a game</h2>
+        <div class="row">
+          <div class="field">
+            <label for="codeIn">Table code</label>
+            <input class="input code" id="codeIn" maxlength="4" placeholder="ABCD" autocomplete="off">
+          </div>
+          <button class="btn" id="joinBtn" type="button">Join</button>
+          <button class="btn" id="watchBtn" type="button">Watch</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:13px">Ask the host for the code shown at the top of their screen. <strong>Watch</strong> shows just the board and scores, with no name needed. It works well on a TV.</p>
+      </div>
+      <div class="card stack" id="gamesCard" hidden>
+        <h2>Your games</h2>
+        <ul class="list" id="gamesList"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="waitView" hidden>
+    <div class="waiting">
+      <div class="card stack" style="align-items:center;text-align:center">
+        <h2>Table code</h2>
+        <div class="bigcode" id="bigCode"></div>
+        <p class="muted" style="margin:0" id="shareLine">Share this code with up to three friends. They open this page and join with it.</p>
+        <div class="actions"><button class="btn small" type="button" id="copyLink">Copy invite link</button><button class="btn small" type="button" data-copywatch>Copy watch link</button></div>
+      </div>
+      <div class="card stack">
+        <h2>Seats</h2>
+        <div class="seats" id="seatList"></div>
+        <div class="stack" id="layoutBox" style="gap:8px"></div>
+        <div class="stack" id="timerBox" style="gap:8px"></div>
+        <div class="stack" id="approveBox" style="gap:8px"></div>
+        <div class="actions" id="waitActions"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="connectView" hidden>
+    <div class="waiting">
+      <div class="card stack" style="align-items:center;text-align:center">
+        <h2 id="connectTitle">Connecting</h2>
+        <p class="muted" style="margin:0" id="connectMsg"></p>
+        <button class="btn" type="button" id="connectCancel">Back</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="gameView" hidden>
+    <div class="game">
+      <div class="play-col">
+        <div class="turnline" id="turnLine"></div>
+        <div class="board-wrap"><div class="board" id="board"></div><div class="banner" id="banner" hidden aria-live="polite"></div><div class="chats" id="chats" aria-live="polite"></div></div>
+        <div class="rack-area" id="rackArea">
+          <div class="preview" id="preview"></div>
+          <div class="ledge" id="rack"></div>
+          <div class="actions" id="actions"></div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="card stack">
+          <h2>Scores</h2>
+          <div class="scores" id="scores"></div>
+          <div class="bagline"><span>Tiles in the bag</span><strong id="bagCount">0</strong></div>
+        </div>
+        <div class="card stack">
+          <h2>Moves</h2>
+          <ul class="log" id="log"></ul>
+        </div>
+        <div class="card stack" id="legendCard">
+          <h2 id="legendTitle">Squares</h2>
+          <div class="legend">
+            <span><i style="background:var(--tw)"></i>3W Triple word</span>
+            <span><i style="background:var(--dw)"></i>2W Double word</span>
+            <span><i style="background:var(--tl)"></i>3L Triple letter</span>
+            <span><i style="background:var(--dl)"></i>2L Double letter</span>
+            <span id="legendStart"></span>
+          </div>
+          <div class="hostbox" id="hostBox"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <p class="foot">Words are checked against the TWL06 tournament list plus a few newer words (QI, ZA, OK, EW, ZEN). <span id="verFoot"></span></p>
+</div>
+
+<div class="overlay" id="blankDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="blankTitle">
+    <h3 id="blankTitle">Choose a letter for your blank</h3>
+    <div class="letters" id="letterGrid"></div>
+    <button class="btn" id="blankCancel" type="button">Cancel</button>
+  </div>
+</div>
+<div class="overlay" id="endDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <h3 id="endTitle"></h3>
+    <p class="muted" id="endWhy" style="margin:0"></p>
+    <ul class="final" id="finalList"></ul>
+    <div class="actions"><button class="btn" id="endView" type="button">See the board</button><button class="btn primary" id="endHome" type="button">Back to start</button></div>
+  </div>
+</div>
+<div class="overlay" id="chatDlg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="chatTitle">
+    <h3 id="chatTitle">Say something</h3>
+    <div class="chatgrid" id="chatGrid"></div>
+    <button class="btn" id="chatCancel" type="button">Cancel</button>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+// Bump APP_VERSION and version.txt together on every release.
+const APP_VERSION = '10';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Rules data ----------
+// Each game has a board layout, chosen by the host in the lobby and stored in the game as d.layout. Games from
+// before v8 have no layout, so they count as classic. The globals below always describe the current game's
+// layout; useLayout() switches them, and g() and applyRules() call it, so the rest of the code can use them as is.
+function premiums(n, spec) {
+  const P = new Array(n * n).fill(''), m = n - 1;
+  for (const [type, base] of spec) for (const [r, c] of base) for (const [a, b] of [[r, c], [c, r]])
+    for (const rr of [a, m - a]) for (const cc of [b, m - b]) P[rr * n + cc] = type;
+  return P;
+}
+const LAYOUTS = {
+  tiletable: {
+    label: 'Tile Table 16×16', n: 16, centers: [119, 120, 135, 136],
+    help: 'Our own board: 16×16, new premium squares, 112 tiles and new tile values. The first word must cover one of the four ◆ start squares.',
+    prem: premiums(16, [['TW', [[0, 5]]], ['DW', [[1, 1], [2, 4], [5, 5]]], ['TL', [[0, 0], [4, 7]]], ['DL', [[0, 2], [2, 7], [6, 6], [7, 5]]]]),
+    values: {A:1,B:3,C:3,D:2,E:1,F:4,G:3,H:3,I:1,J:9,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:2,V:5,W:4,X:8,Y:3,Z:10,'?':0},
+    counts: {A:10,B:2,C:3,D:4,E:13,F:2,G:3,H:3,I:10,J:1,K:1,L:5,M:3,N:7,O:8,P:3,Q:1,R:7,S:5,T:7,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2},
+  },
+  classic: {
+    label: 'Classic 15×15', n: 15, centers: [112],
+    help: 'The standard 15×15 board with 100 tiles and the usual tile values. The first word must cover the ◆ in the middle, which counts as 2W.',
+    prem: premiums(15, [['TW', [[0, 0], [0, 7]]], ['DW', [[1, 1], [2, 2], [3, 3], [4, 4], [7, 7]]], ['TL', [[1, 5], [5, 5]]], ['DL', [[0, 3], [2, 6], [3, 7], [6, 6]]]]),
+    values: {A:1,B:3,C:3,D:2,E:1,F:4,G:2,H:4,I:1,J:8,K:5,L:1,M:3,N:1,O:1,P:3,Q:10,R:1,S:1,T:1,U:1,V:4,W:4,X:8,Y:4,Z:10,'?':0},
+    counts: {A:9,B:2,C:2,D:4,E:12,F:2,G:3,H:2,I:9,J:1,K:1,L:4,M:2,N:6,O:8,P:2,Q:1,R:6,S:4,T:6,U:4,V:2,W:2,X:1,Y:2,Z:1,'?':2},
+  },
+};
+const DEFAULT_LAYOUT = 'tiletable';
+const PREM_LABEL = { TW: '3W', DW: '2W', TL: '3L', DL: '2L' };
+let LAYOUT = '', N, CELLS, CENTERS, EMPTY, PREM, VALUES, COUNTS;
+const layoutKey = k => LAYOUTS[k] ? k : 'classic';
+function useLayout(k) {
+  k = layoutKey(k);
+  if (k === LAYOUT) return;
+  const L = LAYOUTS[k];
+  LAYOUT = k; N = L.n; CELLS = N * N; CENTERS = L.centers; EMPTY = '.'.repeat(CELLS);
+  PREM = L.prem; VALUES = L.values; COUNTS = L.counts;
+  document.documentElement.style.setProperty('--n', N);
+}
+useLayout(DEFAULT_LAYOUT);
+const SEATS = ['var(--seat-0)','var(--seat-1)','var(--seat-2)','var(--seat-3)'];
+
+function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function shuffleStr(s) { const a = [...s]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a.join(''); }
+function freshBag() { let s = ''; for (const [ch, n] of Object.entries(COUNTS)) s += ch.repeat(n); return shuffleStr(s); }
+function removeOne(str, ch) { const k = str.indexOf(ch); return k < 0 ? null : str.slice(0, k) + str.slice(k + 1); }
+function rackValue(rack) { let v = 0; for (const ch of rack) v += VALUES[ch] || 0; return v; }
+const isBlankCh = ch => ch !== ch.toUpperCase();
+// The host keeps the full game, but the copy it broadcasts has no racks and no bag order (see publicView), so these
+// read either form.
+const bagLeft = d => Array.isArray(d?.bag) || typeof d?.bag === 'string' ? d.bag.length : (Number(d?.bagCount) || 0);
+const rackCount = p => p?.rack != null ? String(p.rack).length : (Number(p?.rackCount) || 0);
+
+// ---------- Move evaluation ----------
+function cellAt(board, pend, r, c) {
+  if (r < 0 || c < 0 || r >= N || c >= N) return null;
+  const i = r * N + c;
+  if (pend.has(i)) return { ch: pend.get(i).ch, isNew: true, i };
+  const b = board[i];
+  return b === '.' ? null : { ch: b, isNew: false, i };
+}
+function wordThrough(board, pend, r, c, dr, dc) {
+  while (cellAt(board, pend, r - dr, c - dc)) { r -= dr; c -= dc; }
+  const cells = []; let x;
+  while ((x = cellAt(board, pend, r, c))) { cells.push(x); r += dr; c += dc; }
+  return cells;
+}
+function scoreWord(cells) {
+  let sum = 0, wm = 1;
+  for (const x of cells) {
+    let v = isBlankCh(x.ch) ? 0 : VALUES[x.ch];
+    if (x.isNew) {
+      const p = PREM[x.i];
+      if (p === 'DL') v *= 2; else if (p === 'TL') v *= 3; else if (p === 'DW') wm *= 2; else if (p === 'TW') wm *= 3;
+    }
+    sum += v;
+  }
+  return sum * wm;
+}
+function evaluate(board, pend) {
+  const idx = [...pend.keys()];
+  if (!idx.length) return { ok: false, reason: 'Drag tiles from your rack onto the board.' };
+  for (const i of idx) if (board[i] !== '.') return { ok: false, reason: 'One of those squares is already taken.' };
+  const rs = idx.map(i => Math.floor(i / N)), cs = idx.map(i => i % N);
+  const sameRow = rs.every(r => r === rs[0]), sameCol = cs.every(c => c === cs[0]);
+  if (!sameRow && !sameCol) return { ok: false, reason: 'New tiles must sit in a single row or column.' };
+  const horiz = idx.length === 1 ? true : sameRow;
+  const [dr, dc] = horiz ? [0, 1] : [1, 0];
+  if (idx.length > 1) {
+    const line = horiz ? cs : rs, fixed = horiz ? rs[0] : cs[0];
+    for (let k = Math.min(...line); k <= Math.max(...line); k++) {
+      if (!(horiz ? cellAt(board, pend, fixed, k) : cellAt(board, pend, k, fixed)))
+        return { ok: false, reason: 'Fill the gap: your tiles must form one unbroken line.' };
+    }
+  }
+  const words = [];
+  const main = wordThrough(board, pend, rs[0], cs[0], dr, dc);
+  if (main.length > 1) words.push(main);
+  for (const i of idx) {
+    const w = wordThrough(board, pend, Math.floor(i / N), i % N, dc, dr);
+    if (w.length > 1) words.push(w);
+  }
+  if (!words.length) return { ok: false, reason: 'Words need at least two letters.' };
+  if (!/[^.]/.test(board)) {
+    if (!CENTERS.some(i => pend.has(i))) return { ok: false, reason: CENTERS.length > 1 ? 'The first word must cover one of the ◆ start squares.' : 'The first word must cover the ◆ in the middle.' };
+  } else if (!words.some(w => w.some(x => !x.isNew))) {
+    return { ok: false, reason: 'Connect your word to tiles already on the board.' };
+  }
+  const out = words.map(w => ({ text: w.map(x => x.ch.toUpperCase()).join(''), score: scoreWord(w) }));
+  const bingo = idx.length === 7;
+  const score = out.reduce((a, w) => a + w.score, 0) + (bingo ? 50 : 0);
+  return { ok: true, words: out, score, bingo };
+}
+
+// ---------- Game rules applied by the host ----------
+function drawInto(d, p) {
+  const k = Math.min(Math.max(0, 7 - p.rack.length), d.bag.length);
+  if (k) { p.rack += d.bag.slice(-k); d.bag = d.bag.slice(0, -k); }
+}
+// ---------- Timers ----------
+// 'move' gives each turn a fixed limit (then an automatic pass). 'bank' is a chess clock: main time for the
+// whole game plus overtime; overtime costs 10 points per minute or part, and running out of it puts you out.
+const MIN = 60000 / (window.TT_TIME_SCALE || 1);
+const TIMERS = {
+  off: { label: 'No timer' },
+  move: { label: '2 min per move', mode: 'move', move: 2 * MIN },
+  quick: { label: 'Quick 15 + 5', mode: 'bank', main: 15 * MIN, over: 5 * MIN },
+  standard: { label: 'Standard 25 + 10', mode: 'bank', main: 25 * MIN, over: 10 * MIN },
+  long: { label: 'Long 45 + 15', mode: 'bank', main: 45 * MIN, over: 15 * MIN },
+};
+const penaltyFor = usedOver => usedOver > 0 ? 10 * Math.ceil(usedOver / MIN) : 0;
+function nextTurn(d, from) {
+  const n = d.players.length;
+  for (let k = 1; k <= n; k++) { const i = (from + k) % n; if (!d.players[i].out) return i; }
+  return from;
+}
+// Moves the time used so far this turn off the current player's clock (host only).
+function chargeClock(d, now) {
+  const t = d.timer;
+  if (!t || t.mode !== 'bank' || !d.turnStart || d.paused || d.status !== 'playing') return;
+  const p = d.players[d.turn];
+  p.clock = Math.max(0, p.clock - Math.max(0, now - d.turnStart));
+  d.turnStart = now;
+  const pen = penaltyFor(Math.min(t.over, t.over - p.clock));
+  if (pen > (p.penalty || 0)) { p.score -= pen - (p.penalty || 0); p.penalty = pen; }
+}
+// Checked every second by the host. Returns true when it changed the game.
+function checkTimeout(d, now) {
+  const t = d.timer;
+  if (!t || !d.turnStart || d.paused || d.status !== 'playing') return false;
+  const p = d.players[d.turn];
+  if (t.mode === 'move') {
+    if (now - d.turnStart < t.move) return false;
+    scorelessTurn(d, d.turn, { kind: 'timepass', p: d.turn });
+    d.turnStart = now;
+    return true;
+  }
+  if (p.clock - (now - d.turnStart) > 0) return false;
+  chargeClock(d, now);
+  p.clock = 0; p.out = true;
+  d.lastMove = { by: p.id, cells: [] };
+  d.log.push({ kind: 'timeout', p: d.turn });
+  if (d.players.filter(x => !x.out).length < 2) finishGame(d, 'timeout', null);
+  else { d.turn = nextTurn(d, d.turn); d.turnStart = now; }
+  return true;
+}
+
+function finishGame(d, reason, outIdx) {
+  let pool = 0;
+  d.players.forEach((p, i) => {
+    const v = rackValue(p.rack);
+    p.adj = 0;
+    if (i !== outIdx) { p.score -= v; p.adj = -v; pool += v; }
+  });
+  if (outIdx != null && outIdx >= 0) { d.players[outIdx].score += pool; d.players[outIdx].adj = pool; }
+  d.status = 'done'; d.endReason = reason; d.outIdx = outIdx ?? -1;
+  d.log.push({ kind: 'end', reason });
+}
+function scorelessTurn(d, mi, entry) {
+  d.scoreless = (d.scoreless || 0) + 1;
+  d.lastMove = { by: d.players[mi].id, cells: [] };
+  d.log.push(entry);
+  if (d.scoreless >= 6) finishGame(d, 'stalled', null);
+  else d.turn = nextTurn(d, mi);
+}
+// Applies one action from player `pid` to state `d` (mutating it). Returns an error message, or '' on success.
+function applyAction(d, pid, a, dict) {
+  if (!a || typeof a !== 'object') return 'Unknown action.';
+  const now = Date.now(), prevTurn = d.turn;
+  if (d.status === 'playing' && ['play', 'pass', 'swap', 'skip', 'end'].includes(a.kind)) chargeClock(d, now);
+  const err = applyRules(d, pid, a, dict);
+  if (!err && d.status === 'playing' && d.timer && (d.turn !== prevTurn || a.kind === 'start')) d.turnStart = now;
+  return err;
+}
+function applyRules(d, pid, a, dict) {
+  useLayout(d.layout);
+  const mi = d.players ? d.players.findIndex(p => p.id === pid) : -1;
+  switch (a.kind) {
+    case 'start': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can start the game.';
+      const seats = d.seats.slice(0, 4);
+      if (seats.length < 2) return 'You need at least two players.';
+      d.layout = layoutKey(d.layout); useLayout(d.layout);
+      let bag = freshBag();
+      const order = seats.slice();
+      for (let i = order.length - 1; i > 0; i--) { const j = rand(i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+      const tm = TIMERS[d.timerChoice] || TIMERS.off;
+      d.timer = tm.mode ? { mode: tm.mode, main: tm.main || 0, over: tm.over || 0, move: tm.move || 0, label: tm.label } : null;
+      d.players = order.map(s => { const rack = bag.slice(-7); bag = bag.slice(0, -7); return { id: s.id, name: s.name, score: 0, rack, clock: d.timer ? d.timer.main + d.timer.over : 0, penalty: 0 }; });
+      d.waiting = [];
+      Object.assign(d, { status: 'playing', board: EMPTY, bag, turn: 0, scoreless: 0, log: [], lastMove: null, startedAt: Date.now() });
+      return '';
+    }
+    case 'timer': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can set the timer.';
+      if (!TIMERS[a.choice]) return 'Unknown timer.';
+      d.timerChoice = a.choice;
+      return '';
+    }
+    case 'layout': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can choose the board.';
+      if (!LAYOUTS[a.choice]) return 'Unknown board.';
+      d.layout = a.choice;
+      return '';
+    }
+    case 'leave': {
+      if (d.status === 'lobby') d.seats = d.seats.filter(s => s.id !== pid);
+      d.waiting = (d.waiting || []).filter(s => s.id !== pid);
+      return '';
+    }
+    // Host approval of joiners (v9). With it on, newcomers wait in d.waiting until the host lets them in.
+    // Turned-away and removed players go in d.blocked, so they can't ask again at this table.
+    case 'approve': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can change this.';
+      d.approve = !!a.on;
+      if (!d.approve) { for (const w of d.waiting || []) if (d.seats.length < 4) d.seats.push({ id: w.id, name: w.name, joinedAt: Date.now() }); d.waiting = []; }
+      return '';
+    }
+    case 'admit': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can let people in.';
+      const w = (d.waiting || []).find(s => s.id === a.id);
+      if (!w) return 'They are no longer waiting.';
+      if (d.seats.length >= 4) return 'The table is full. Remove someone first.';
+      d.waiting = d.waiting.filter(s => s.id !== a.id);
+      d.seats.push({ id: w.id, name: w.name, joinedAt: Date.now() });
+      return '';
+    }
+    case 'refuse':
+    case 'remove': {
+      if (pid !== d.hostId || d.status !== 'lobby') return 'Only the host can do that.';
+      const id = String(a.id || '');
+      if (!id || id === d.hostId) return "You can't remove yourself.";
+      d.seats = d.seats.filter(s => s.id !== id);
+      d.waiting = (d.waiting || []).filter(s => s.id !== id);
+      d.blocked = [...new Set([...(d.blocked || []), id])].slice(-50);
+      return '';
+    }
+    case 'play': {
+      if (d.status !== 'playing' || d.turn !== mi) return "It isn't your turn.";
+      if (!dict) return 'The host is still loading the word list. Try again in a moment.';
+      const placed = Array.isArray(a.placed) ? a.placed : [];
+      const pend = new Map();
+      let rack = d.players[mi].rack;
+      for (const t of placed) {
+        const i = t && Number.isInteger(t.i) && t.i >= 0 && t.i < CELLS ? t.i : -1;
+        const ch = String(t?.ch || '');
+        if (i < 0 || pend.has(i) || !/^[A-Za-z]$/.test(ch) || (!!t.blank !== isBlankCh(ch))) return 'That move could not be read.';
+        rack = removeOne(rack, t.blank ? '?' : ch);
+        if (rack == null) return "Those tiles aren't on your rack.";
+        pend.set(i, { ch });
+      }
+      const ev = evaluate(d.board, pend);
+      if (!ev.ok) return ev.reason;
+      const bad = ev.words.filter(w => !dict.has(w.text));
+      if (bad.length) return `Not in the word list: ${bad.map(w => w.text).join(', ')}`;
+      const p = d.players[mi];
+      const b = [...d.board];
+      for (const [i, t] of pend) b[i] = t.ch;
+      d.board = b.join('');
+      p.rack = rack; p.score += ev.score;
+      drawInto(d, p);
+      d.scoreless = 0;
+      d.lastMove = { by: pid, cells: [...pend.keys()] };
+      d.log.push({ kind: 'play', p: mi, words: ev.words.map(w => w.text), score: ev.score, bingo: ev.bingo });
+      if (!p.rack.length && !d.bag.length) finishGame(d, 'out', mi);
+      else d.turn = nextTurn(d, mi);
+      return '';
+    }
+    case 'pass': {
+      if (d.status !== 'playing' || d.turn !== mi) return "It isn't your turn.";
+      scorelessTurn(d, mi, { kind: 'pass', p: mi });
+      return '';
+    }
+    case 'swap': {
+      if (d.status !== 'playing' || d.turn !== mi) return "It isn't your turn.";
+      if (d.bag.length < 7) return 'Swapping needs at least 7 tiles left in the bag.';
+      const chars = Array.isArray(a.chars) ? a.chars.map(String) : [];
+      if (!chars.length || chars.length > 7) return 'Choose the tiles to swap.';
+      const p = d.players[mi];
+      let rack = p.rack;
+      for (const ch of chars) { rack = removeOne(rack, ch); if (rack == null) return "Those tiles aren't on your rack."; }
+      p.rack = rack;
+      drawInto(d, p);
+      d.bag = shuffleStr(d.bag + chars.join(''));
+      scorelessTurn(d, mi, { kind: 'swap', p: mi, n: chars.length });
+      return '';
+    }
+    case 'skip': {
+      if (pid !== d.hostId || d.status !== 'playing') return 'Only the host can skip a turn.';
+      scorelessTurn(d, d.turn, { kind: 'skip', p: d.turn });
+      return '';
+    }
+    case 'end': {
+      if (pid !== d.hostId || d.status !== 'playing') return 'Only the host can end the game.';
+      d.lastMove = { by: pid, cells: [] };
+      finishGame(d, 'ended', null);
+      return '';
+    }
+  }
+  return 'Unknown action.';
+}
+
+// ---------- State ----------
+const S = {
+  dict: null, dictFailed: false, me: null,
+  code: null, game: null, role: null, phase: 'lobby', connectMsg: '',
+  rack: [], pend: new Map(), selected: null, exchangeMode: false, exchangeSel: new Set(),
+  busy: false, lastVersion: 0, armed: null, endDismissed: false, freshCells: new Set(), wasMyTurn: false,
+  rackMsg: null, rackAsk: 0,
+};
+let uid = 0;
+const tabStore = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch {} } };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+// Games this device has hosted or joined, so paused games can be picked up later.
+function loadGames() { try { const a = JSON.parse(store.get('tt-games') || '[]'); return Array.isArray(a) ? a.filter(x => x && /^[A-Z]{4}$/.test(x.code || '')) : []; } catch { return []; } }
+function saveGames(a) { store.set('tt-games', JSON.stringify(a.slice(0, 12))); }
+function rememberGame(d, role) {
+  if (!d || !/^[A-Z]{4}$/.test(d.code || '')) return;
+  const names = (d.players || d.seats || []).map(p => String(p.name || '')).slice(0, 4);
+  const entry = { code: d.code, role, at: Date.now(), status: d.status, paused: !!d.paused, names, host: d.hostName || '' };
+  saveGames([entry, ...loadGames().filter(x => x.code !== d.code)]);
+}
+function forgetGame(code) { saveGames(loadGames().filter(x => x.code !== code)); store.set('tt-host-' + code, null); }
+
+function toast(msg, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
+function nick() { return $('#nick').value.trim().slice(0, 16) || 'Player'; }
+const g = () => { useLayout(S.game?.layout); return S.game; };
+const myIndex = () => S.role !== 'watch' && g()?.players ? g().players.findIndex(p => p.id === S.me) : -1;
+const isPlaying = () => g()?.status === 'playing' && !g().paused;
+const isMyTurn = () => isPlaying() && myIndex() >= 0 && g().turn === myIndex();
+
+// ---------- Dictionary ----------
+fetch('/words.txt').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(t => { S.dict = new Set(t.split(/\r?\n/)); render(); })
+  .catch(() => { S.dictFailed = true; render(); });
+
+// ---------- Sound ----------
+let audio = null;
+document.addEventListener('pointerdown', () => { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } }, { once: true });
+function chime() {
+  if (!audio) return;
+  try {
+    const t = audio.currentTime;
+    [660, 880].forEach((f, k) => {
+      const o = audio.createOscillator(), gn = audio.createGain();
+      o.frequency.value = f; o.type = 'sine';
+      gn.gain.setValueAtTime(0.0001, t + k * .12); gn.gain.exponentialRampToValueAtTime(0.12, t + k * .12 + .02); gn.gain.exponentialRampToValueAtTime(0.0001, t + k * .12 + .35);
+      o.connect(gn).connect(audio.destination); o.start(t + k * .12); o.stop(t + k * .12 + .4);
+    });
+  } catch {}
+}
+
+// ---------- Rack sync ----------
+function syncRack(str) {
+  const counts = {};
+  for (const ch of str) counts[ch] = (counts[ch] || 0) + 1;
+  const kept = [];
+  for (const t of S.rack) if (counts[t.ch] > 0) { kept.push(t); counts[t.ch]--; }
+  for (const ch in counts) for (let k = 0; k < counts[ch]; k++) kept.push({ id: 't' + (++uid), ch });
+  S.rack = kept;
+  const ids = new Set(kept.map(t => t.id));
+  for (const [i, p] of S.pend) if (!ids.has(p.id)) S.pend.delete(i);
+  for (const id of [...S.exchangeSel]) if (!ids.has(id)) S.exchangeSel.delete(id);
+  if (S.selected && !ids.has(S.selected)) S.selected = null;
+}
+
+// ---------- Networking ----------
+// online: every device keeps one WebSocket to the game server, which runs the game (see online/PROTOCOL.md).
+// Nobody hosts in their browser any more: the host is just whoever made the table, and the game carries on
+// when they close the page. The server sends the public game to everyone and each rack only to its player.
+const PROTO = 1;
+const NET = { ws: null, gotState: false, joinTimer: null, retry: 0, retryTimer: null, pingTimer: null, want: null };
+// The secret key that identifies this device to the server. The server turns it into the public id in S.me.
+S.key = store.get('tt-key');
+if (!S.key || S.key.length < 24) { S.key = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(36).padStart(2, '0')).join(''); store.set('tt-key', S.key); }
+S.me = store.get('tt-me') || null;
+let hostAway = false; // kept for the v9 screens; the server is always there, so it stays false
+const isHost = () => S.role === 'guest' && !!g() && g().hostId === S.me;
+const wsUrl = code => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/t/' + code + '/ws';
+
+function resetNet() {
+  clearTimeout(NET.joinTimer); clearTimeout(NET.retryTimer); clearInterval(NET.pingTimer);
+  NET.want = null; NET.gotState = false; NET.retry = 0;
+  const ws = NET.ws; NET.ws = null;
+  try { ws?.close(1000); } catch {}
+}
+function resetLocal() {
+  S.game = null; S.pend.clear(); S.rack = []; S.selected = null; S.exchangeMode = false; S.exchangeSel.clear();
+  S.lastVersion = 0; S.endDismissed = false; S.wasMyTurn = false; S.busy = false; S.rackMsg = null; S.rackAsk = 0;
+  hideBanner();
+  clearChats();
+}
+function goHome() {
+  if (S.role === 'guest') send({ t: 'act', action: { kind: 'leave' } });
+  const ws = NET.ws; NET.ws = null;
+  setTimeout(() => { try { ws?.close(1000); } catch {} }, 300);
+  resetNet();
+  if (S.role === 'watch') tabStore.set('tt-watching', null); else store.set('tt-session', null);
+  resetLocal();
+  S.code = null; S.role = null; S.phase = 'lobby';
+  document.title = 'Tile Table';
+  render();
+}
+// The host turned this player away or removed them. Leave quietly and forget the table on this device.
+function turnedAway(code) {
+  if (S.role !== 'guest' || S.code !== code) return;
+  S.role = null; // so goHome doesn't send a leave
+  store.set('tt-session', null);
+  forgetGame(code);
+  goHome();
+  toast("The host didn't let you in to this table.", 6000);
+}
+function send(m) {
+  const ws = NET.ws;
+  if (!ws || ws.readyState !== 1) return false;
+  try { ws.send(JSON.stringify(m)); return true; } catch { return false; }
+}
+const sendToHost = send; // older name, used by a few v9 screens
+
+// Opens (and keeps reopening) the connection to one table, as a player or, with watch set, as a watcher.
+function connect(code, resuming, watch) {
+  resetNet(); resetLocal();
+  S.role = watch ? 'watch' : 'guest'; S.code = code; S.phase = 'connect';
+  S.connectMsg = resuming ? `Reopening table ${code}…` : watch ? `Looking for table ${code}…` : `Joining table ${code}…`;
+  NET.want = { code, watch };
+  render();
+  open(code, resuming, watch);
+}
+function open(code, resuming, watch) {
+  if (!NET.want || NET.want.code !== code) return;
+  const ws = new WebSocket(wsUrl(code));
+  NET.ws = ws;
+  ws.onopen = () => {
+    if (NET.ws !== ws) return;
+    NET.retry = 0;
+    ws.send(JSON.stringify(watch
+      ? { t: 'hello', proto: PROTO, app: APP_VERSION, platform: 'web', role: 'watch' }
+      : { t: 'hello', proto: PROTO, app: APP_VERSION, platform: 'web', role: 'play', key: S.key, name: nick() }));
+    clearInterval(NET.pingTimer);
+    NET.pingTimer = setInterval(() => { if (NET.ws === ws && ws.readyState === 1) ws.send('{"t":"ping"}'); }, 25000);
+  };
+  ws.onmessage = e => { if (NET.ws === ws) { let m; try { m = JSON.parse(e.data); } catch { return; } onServer(m, code, watch); } };
+  ws.onclose = e => {
+    if (NET.ws !== ws) return;
+    clearInterval(NET.pingTimer);
+    NET.ws = null;
+    if (e.code === 4404) { toast(`No table with code ${code}. Check the code.`, 6000); if (!watch) forgetGame(code); goHome(); return; }
+    if (e.code === 4403) { turnedAway(code); return; }
+    if (e.code === 4409) { toast('This table is open in another tab or on another device.', 6000); S.role = null; goHome(); return; }
+    if (e.code === 4410) { toast('This table has closed.', 5000); forgetGame(code); S.role = null; goHome(); return; }
+    if (e.code === 4426) return; // too old: the update bar is showing
+    // Anything else is a dropped connection: try again, waiting a little longer each time.
+    if (S.phase === 'table') toast('Connection dropped. Reconnecting…', 3000);
+    const wait = Math.min(15000, 1000 * 2 ** NET.retry++);
+    NET.retryTimer = setTimeout(() => open(code, true, watch), wait);
+  };
+  ws.onerror = () => {};
+}
+function onServer(m, code, watch) {
+  if (m.t === 'welcome') {
+    if (!watch && m.you?.id) { S.me = m.you.id; store.set('tt-me', S.me); }
+    if (watch && m.you?.id) S.watchId = m.you.id;
+    S.skew = (Number(m.serverTime) || Date.now()) - Date.now();
+    return;
+  }
+  if (m.t === 'state') {
+    const d = m.game; if (!d || d.code !== code) return;
+    d.beat = Number(m.serverTime) || Date.now();
+    NET.gotState = true;
+    clearTimeout(NET.joinTimer);
+    S.phase = 'table'; S.busy = false;
+    if (watch) tabStore.set('tt-watching', code);
+    else {
+      store.set('tt-session', JSON.stringify({ role: 'guest', code }));
+      rememberGame(d, d.hostId === S.me ? 'host' : 'guest');
+      store.set('tt-nick', nick());
+    }
+    setGame(d);
+    return;
+  }
+  if (m.t === 'chat') { if (NET.gotState) showChat(Number(m.p), Number(m.m)); return; }
+  if (m.t === 'error') { S.busy = false; toast(String(m.msg || 'That did not work.'), 4500); render(); return; }
+  if (m.t === 'rack' && !watch) { onRack(m); return; }
+  if (m.t === 'blocked' && !watch) { turnedAway(code); return; }
+  if (m.t === 'update') { showUpdate(String(m.msg || 'A newer version is needed. Reload to update.')); return; }
+}
+function startGuest(code, resuming, watch) { connect(code, resuming, watch); }
+function startWatch(code, resuming) { connect(code, resuming, true); }
+// A player's own rack arrives privately. It is used once the board it belongs to (same version) is showing.
+function onRack(m) {
+  const v = Number(m.v) || 0;
+  if (S.rackMsg && v < S.rackMsg.v) return;
+  S.rackMsg = { v, rack: String(m.rack || '') };
+  if (S.game && (S.game.version || 0) === v && myIndex() >= 0) { syncRack(S.rackMsg.rack); render(); }
+}
+function needRack() {
+  if (S.role !== 'guest' || !S.game || S.game.status === 'lobby' || myIndex() < 0) return;
+  if (S.rackMsg && S.rackMsg.v === (S.game.version || 0)) return;
+  const v = S.game.version || 0;
+  setTimeout(() => {
+    if (S.role !== 'guest' || !S.game || (S.game.version || 0) !== v || (S.rackMsg && S.rackMsg.v === v)) return;
+    if (Date.now() - S.rackAsk < 2500) return;
+    S.rackAsk = Date.now(); send({ t: 'rack?' });
+  }, 1500);
+}
+
+// Actions from this device
+function act(action) {
+  if (S.role === 'guest' && send({ t: 'act', action })) {
+    S.busy = true; render();
+    clearTimeout(act.h); act.h = setTimeout(() => { if (S.busy) { S.busy = false; toast("The server didn't answer. Try again.", 4000); render(); } }, 10000);
+    return true;
+  }
+  toast('Not connected right now. Reconnecting…');
+  return false;
+}
+
+// ---------- Applying a new game state ----------
+function setGame(data) {
+  const prev = S.lastVersion;
+  S.game = data;
+  S.recvAt = Date.now();
+  const mi = myIndex();
+  if (data.board) for (const [i] of S.pend) if (data.board[i] !== '.') S.pend.delete(i);
+  if (data.status !== 'lobby' && mi >= 0) {
+    if (S.rackMsg && S.rackMsg.v === (data.version || 0)) syncRack(S.rackMsg.rack);
+    else needRack();
+  }
+  if (prev && data.version > prev && data.lastMove) {
+    if ((S.role === 'watch' || data.lastMove.by !== S.me) && (data.log || []).length) {
+      const e = data.log[data.log.length - 1];
+      if (S.role === 'watch') showBanner(e, data);
+      else { const msg = describe(e, data); if (msg) toast(msg); }
+    }
+    S.freshCells = new Set(data.lastMove.cells || []);
+  } else S.freshCells = new Set();
+  S.lastVersion = data.version || 0;
+  const mine = isMyTurn();
+  if (mine && !S.wasMyTurn && prev) chime();
+  S.wasMyTurn = mine;
+  document.title = S.role === 'watch' ? `Watching ${S.code} · Tile Table` : mine ? 'Your turn · Tile Table' : 'Tile Table';
+  render();
+}
+// Big announcement over the board for watchers, so people across the room catch each move.
+function showBanner(e, data) {
+  const p = data.players?.[e.p]; const who = esc(p ? p.name : 'Someone');
+  const dot = e.p != null && SEATS[e.p] ? `<span class="dot" style="background:${SEATS[e.p]}"></span>` : '';
+  let html = '';
+  if (e.kind === 'play') html = `${dot}<span>${who} played ${(e.words || []).map(w => `<b>${esc(w)}</b>`).join(', ')} for ${Number(e.score) || 0}${e.bingo ? '. Bingo!' : ''}</span>`;
+  else { const msg = describe(e, data); if (msg) html = `${dot}<span>${esc(msg)}</span>`; }
+  if (!html) return;
+  const b = $('#banner'); b.innerHTML = html; b.hidden = false;
+  clearTimeout(showBanner.h); showBanner.h = setTimeout(hideBanner, e.kind === 'play' ? 7000 : 5000);
+}
+function hideBanner() { const b = $('#banner'); if (b) b.hidden = true; }
+
+// ---------- Quick chat ----------
+// Preset messages only, sent by index. Add new ones at the end so older indexes keep their meaning.
+const CHAT = [
+  ['👏', 'Well done!'], ['😤', 'I was going there!'], ['😠', ''], ['😄', ''],
+  ['😂', ''], ['😱', 'Wow!'], ['🤔', 'Thinking…'], ['⏳', 'Hurry up!'],
+  ['🍀', 'Good luck!'], ['😅', 'Oops'], ['🙏', 'Thanks'], ['👋', 'Good game'],
+];
+const CHAT_MS = 5000, CHAT_GAP = 3000, CHAT_MAX = 3;
+$('#chatGrid').innerHTML = CHAT.map(([em, txt], i) =>
+  `<button class="btn" type="button" data-chat="${i}" aria-label="${esc(txt || em)}"><span class="em">${em}</span>${txt ? `<span>${esc(txt)}</span>` : ''}</button>`).join('');
+function openChat() {
+  if (Date.now() - (S.chatSent || 0) < CHAT_GAP) { toast('Give it a moment before the next one.', 1800); return; }
+  $('#chatDlg').hidden = false; $('#chatGrid button')?.focus();
+}
+function closeChat() { $('#chatDlg').hidden = true; }
+$('#chatCancel').addEventListener('click', closeChat);
+$('#chatDlg').addEventListener('click', e => {
+  if (e.target.id === 'chatDlg') return closeChat();
+  const b = e.target.closest('[data-chat]'); if (!b) return;
+  closeChat();
+  sendChat(Number(b.dataset.chat));
+});
+function sendChat(n) {
+  S.chatSent = Date.now();
+  if (!send({ t: 'chat', m: n })) toast('Not connected right now. Reconnecting…');
+}
+// Pops a message up over the board for everyone, and makes the sender's score row wiggle.
+function showChat(i, n, id) {
+  const d = g(); const p = d?.players?.[i]; const c = CHAT[n];
+  if (!p || !c || (id && p.id !== id)) return;
+  const box = $('#chats'); if (!box) return;
+  const el = document.createElement('div');
+  el.className = 'chat';
+  el.style.setProperty('--c', SEATS[i]);
+  el.innerHTML = `<span class="who">${esc(p.name)}</span><span class="em">${c[0]}</span>${c[1] ? `<span>${esc(c[1])}</span>` : ''}`;
+  box.appendChild(el);
+  while (box.children.length > CHAT_MAX) box.firstElementChild.remove();
+  setTimeout(() => el.classList.add('bye'), CHAT_MS - 400);
+  setTimeout(() => el.remove(), CHAT_MS);
+  S.talk = S.talk || []; S.talk[i] = Date.now() + 1000;
+  const row = document.querySelector(`#scores [data-seat="${i}"]`);
+  if (row) { row.classList.remove('talk'); void row.offsetWidth; row.classList.add('talk'); }
+  setTimeout(() => document.querySelector(`#scores [data-seat="${i}"]`)?.classList.remove('talk'), 1100);
+}
+function clearChats() { const box = $('#chats'); if (box) box.innerHTML = ''; }
+function describe(e, data) {
+  const p = data.players?.[e.p]; const who = p ? p.name : 'Someone';
+  if (e.kind === 'play') return `${who} played ${e.words.join(', ')} for ${e.score}${e.bingo ? ' (bingo!)' : ''}`;
+  if (e.kind === 'swap') return `${who} swapped ${e.n} tile${e.n === 1 ? '' : 's'}`;
+  if (e.kind === 'pass') return `${who} passed`;
+  if (e.kind === 'skip') return `${who}'s turn was skipped by the host`;
+  if (e.kind === 'end') return 'Game over';
+  if (e.kind === 'timeout') return `${who} ran out of time and is out of the game`;
+  if (e.kind === 'timepass') return `${who} ran out of time, so their turn was passed`;
+  if (e.kind === 'pause') return `${who} paused the game. It carries on when they tap Carry on.`;
+  if (e.kind === 'resume') return `${who} is back. The game carries on.`;
+  return '';
+}
+
+// ---------- Lobby actions ----------
+async function createTable() {
+  const name = nick(); store.set('tt-nick', name);
+  if (S.creating) return;
+  S.creating = true;
+  try {
+    const r = await fetch('/api/tables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: S.key, name, proto: PROTO }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.update) return showUpdate(j.error);
+    if (!r.ok || !j.code) return toast(j.error || "Couldn't start a table. Try again.", 4500);
+    connect(j.code, false, false);
+  } catch { toast("Couldn't reach the server. Check your connection and try again.", 5000); }
+  finally { S.creating = false; }
+}
+function watchTable(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) return toast('Table codes are four letters.');
+  startWatch(code, false);
+}
+function joinTable(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) return toast('Table codes are four letters.');
+  store.set('tt-nick', nick());
+  if (S.role === 'guest' && S.code === code) return;
+  startGuest(code, false);
+}
+function closeTable() {
+  const d = g();
+  if (S.role === 'watch') { goHome(); return; }
+  if (d && d.status === 'lobby' && d.hostId !== S.me) forgetGame(S.code);
+  goHome();
+}
+
+// ---------- Game actions ----------
+function playMove() {
+  if (!isMyTurn() || S.busy) return;
+  const ev = evaluate(g().board, S.pend);
+  if (!ev.ok) return toast(ev.reason);
+  if (S.dict) { const bad = ev.words.filter(w => !S.dict.has(w.text)); if (bad.length) return toast(`Not in the word list: ${bad.map(w => w.text).join(', ')}`); }
+  act({ kind: 'play', placed: [...S.pend.entries()].map(([i, p]) => ({ i, ch: p.ch, blank: p.blank })) });
+}
+function exchangeTiles() {
+  if (!isMyTurn() || S.busy) return;
+  const chars = S.rack.filter(t => S.exchangeSel.has(t.id)).map(t => t.ch);
+  if (!chars.length) return toast('Tap the tiles you want to swap.');
+  if (bagLeft(g()) < 7) return toast('Swapping needs at least 7 tiles left in the bag.');
+  if (act({ kind: 'swap', chars })) { S.exchangeMode = false; S.exchangeSel.clear(); render(); }
+}
+function arm(key, fn) {
+  if (S.armed === key) { S.armed = null; fn(); return; }
+  S.armed = key; render();
+  clearTimeout(arm.h); arm.h = setTimeout(() => { S.armed = null; render(); }, 3500);
+}
+
+// ---------- Placement ----------
+function boardStr() { return g()?.board || EMPTY; }
+function rackTile(id) { return S.rack.find(t => t.id === id); }
+function pendIds() { return new Set([...S.pend.values()].map(p => p.id)); }
+function canArrange() { return isPlaying() && myIndex() >= 0 && !S.exchangeMode; }
+function placeTile(id, i, fromCell) {
+  if (boardStr()[i] !== '.') return;
+  if (S.pend.has(i) && i !== fromCell) return;
+  if (fromCell != null) { const e = S.pend.get(fromCell); S.pend.delete(fromCell); S.pend.set(i, e); S.selected = null; render(); return; }
+  const t = rackTile(id); if (!t) return;
+  S.selected = null;
+  if (t.ch === '?') { openBlank(L => { if (boardStr()[i] === '.' && !S.pend.has(i)) S.pend.set(i, { id, ch: L.toLowerCase(), blank: true }); render(); }); return; }
+  S.pend.set(i, { id, ch: t.ch, blank: false });
+  render();
+}
+function reorder(id, beforeId) {
+  const from = S.rack.findIndex(t => t.id === id); if (from < 0) return;
+  const [t] = S.rack.splice(from, 1);
+  const to = beforeId ? S.rack.findIndex(x => x.id === beforeId) : -1;
+  if (to < 0) S.rack.push(t); else S.rack.splice(to, 0, t);
+}
+
+let blankCb = null;
+function openBlank(cb) { blankCb = cb; $('#blankDlg').hidden = false; $('#letterGrid button')?.focus(); }
+function closeBlank() { blankCb = null; $('#blankDlg').hidden = true; }
+$('#letterGrid').innerHTML = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(L => `<button type="button" class="rtile" data-letter="${L}">${L}</button>`).join('');
+$('#letterGrid').addEventListener('click', e => { const b = e.target.closest('[data-letter]'); if (!b) return; const cb = blankCb; closeBlank(); cb?.(b.dataset.letter); });
+$('#blankCancel').addEventListener('click', closeBlank);
+
+// Drag and tap handling (mouse and touch)
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-tile-id]');
+  if (!t || e.button > 0) return;
+  if (!isPlaying() || myIndex() < 0) return;
+  const src = t.dataset.src;
+  drag = { id: t.dataset.tileId, src, cell: src === 'board' ? +t.closest('[data-cell]').dataset.cell : null, x0: e.clientX, y0: e.clientY, moved: false, ghost: null, el: t, hover: null };
+  try { t.setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
+});
+document.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved) {
+    if (S.exchangeMode || Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
+    drag.moved = true;
+    const tile = rackTile(drag.id) || {};
+    const p = drag.src === 'board' ? S.pend.get(drag.cell) : null;
+    const gh = document.createElement('div');
+    gh.className = 'ghost';
+    gh.innerHTML = rtileHTML(p ? p.ch : tile.ch, '', '');
+    document.body.appendChild(gh);
+    drag.ghost = gh; drag.el.classList.add('dragging');
+  }
+  drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+  const under = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-cell]');
+  if (under !== drag.hover) { drag.hover?.classList.remove('hover'); drag.hover = under; under?.classList.add('hover'); }
+});
+function endDrag(e, cancel) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  d.ghost?.remove(); d.hover?.classList.remove('hover'); d.el.classList.remove('dragging');
+  if (cancel) { render(); return; }
+  if (!d.moved) { tapTile(d); return; }
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const cellEl = under?.closest('[data-cell]');
+  const rackEl = under?.closest('#rack');
+  if (cellEl) placeTile(d.id, +cellEl.dataset.cell, d.cell);
+  else if (rackEl) {
+    if (d.src === 'board') S.pend.delete(d.cell);
+    const over = under.closest('[data-tile-id]');
+    if (!over || over.dataset.tileId !== d.id) reorder(d.id, over?.dataset.tileId);
+    render();
+  } else { if (d.src === 'board') S.pend.delete(d.cell); render(); }
+}
+document.addEventListener('pointerup', e => endDrag(e, false));
+document.addEventListener('pointercancel', e => endDrag(e, true));
+function tapTile(d) {
+  if (d.src === 'board') { S.pend.delete(d.cell); render(); return; }
+  if (S.exchangeMode) { S.exchangeSel.has(d.id) ? S.exchangeSel.delete(d.id) : S.exchangeSel.add(d.id); render(); return; }
+  S.selected = S.selected === d.id ? null : d.id; render();
+}
+$('#board').addEventListener('click', e => {
+  const c = e.target.closest('[data-cell]'); if (!c || !S.selected || !canArrange()) return;
+  const i = +c.dataset.cell;
+  if (boardStr()[i] === '.' && !S.pend.has(i)) placeTile(S.selected, i, null);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('#blankDlg').hidden) closeBlank(); else if (!$('#chatDlg').hidden) closeChat(); else if (S.selected) { S.selected = null; render(); } }
+});
+
+// ---------- Rendering ----------
+function tileHTML(ch, cls, attrs) {
+  if (!/^[A-Za-z?]$/.test(ch)) return '';
+  const blank = ch === '?' || isBlankCh(ch);
+  const L = ch === '?' ? '' : ch.toUpperCase();
+  return `<span class="tile${blank ? ' blank' : ''}${cls}" ${attrs}><b>${L}</b>${blank ? '' : `<i>${VALUES[L]}</i>`}</span>`;
+}
+function rtileHTML(ch, cls, attrs) {
+  if (!/^[A-Za-z?]$/.test(ch || '')) return '';
+  const blank = ch === '?' || isBlankCh(ch);
+  const L = ch === '?' ? '' : ch.toUpperCase();
+  return `<button type="button" class="rtile${blank ? ' blank' : ''}${cls}" ${attrs}>${L}${blank ? '' : `<i>${VALUES[L]}</i>`}</button>`;
+}
+function renderBoard() {
+  const b = boardStr();
+  const last = new Set(g()?.lastMove?.cells || []);
+  const targeting = S.selected && canArrange();
+  let html = '';
+  $('#board').classList.toggle('big', N > 15);
+  $('#legendTitle').textContent = `Squares · ${LAYOUTS[LAYOUT].label}`;
+  $('#legendStart').innerHTML = CENTERS.length > 1 ? '<i style="background:var(--start)"></i>◆ Start square' : '<i style="background:var(--dw)"></i>◆ Start (2W)';
+  for (let i = 0; i < CELLS; i++) {
+    const prem = PREM[i];
+    const p = S.pend.get(i);
+    let inner = '', cls = 'cell' + (prem ? ' ' + prem : '');
+    if (b[i] !== '.') inner = tileHTML(b[i], (last.has(i) ? ' last' : '') + (S.freshCells.has(i) ? ' fresh' : ''), '');
+    else if (p) inner = tileHTML(p.ch, ' pending', `data-tile-id="${p.id}" data-src="board" role="button" tabindex="0" aria-label="Pick up ${p.ch.toUpperCase()}"`);
+    else {
+      if (CENTERS.includes(i)) { inner = '◆'; cls += ' star'; }
+      else if (prem) inner = PREM_LABEL[prem];
+      if (targeting) cls += ' target';
+    }
+    html += `<div class="${cls}" data-cell="${i}">${inner}</div>`;
+  }
+  $('#board').innerHTML = html;
+  S.freshCells = new Set();
+}
+function renderRack() {
+  const mi = myIndex();
+  const area = $('#rackArea');
+  if (mi < 0 || !isPlaying()) { area.hidden = true; return; }
+  area.hidden = false;
+  const used = pendIds();
+  const tiles = S.rack.filter(t => !used.has(t.id));
+  $('#rack').innerHTML = tiles.length
+    ? tiles.map(t => rtileHTML(t.ch, (S.selected === t.id ? ' sel' : '') + (S.exchangeSel.has(t.id) ? ' swap' : ''), `data-tile-id="${t.id}" data-src="rack" aria-label="${t.ch === '?' ? 'Blank tile' : 'Tile ' + t.ch}"`)).join('')
+    : '<span class="rack-empty">All your tiles are on the board.</span>';
+
+  const pv = $('#preview');
+  if (S.exchangeMode) {
+    pv.innerHTML = `<span class="muted">Tap the tiles to put back in the bag (${S.exchangeSel.size} chosen).</span>`;
+  } else if (S.pend.size) {
+    const ev = evaluate(boardStr(), S.pend);
+    if (!ev.ok) pv.innerHTML = `<span class="muted">${esc(ev.reason)}</span>`;
+    else {
+      const chips = ev.words.map(w => {
+        const st = S.dict ? (S.dict.has(w.text) ? ' ok' : ' bad') : '';
+        return `<span class="wchip${st}">${esc(w.text)} <em>${w.score}</em></span>`;
+      }).join('');
+      pv.innerHTML = chips + (ev.bingo ? '<span class="wchip ok">BINGO <em>+50</em></span>' : '');
+    }
+  } else if (S.selected) {
+    pv.innerHTML = '<span class="muted">Tap a square to place the tile, or drag it there.</span>';
+  } else {
+    pv.innerHTML = `<span class="muted">${isMyTurn() ? 'Drag tiles onto the board, or tap a tile then a square.' : 'You can arrange tiles while you wait.'}</span>`;
+  }
+
+  const my = isMyTurn() && !S.busy;
+  const ev = S.pend.size ? evaluate(boardStr(), S.pend) : null;
+  const validWords = ev && ev.ok && (!S.dict || ev.words.every(w => S.dict.has(w.text)));
+  const bagN = bagLeft(g());
+  let a = '';
+  if (S.exchangeMode) {
+    a += `<button class="btn" type="button" data-act="cancelSwap">Cancel</button>`;
+    a += `<button class="btn primary" type="button" data-act="doSwap" ${my && S.exchangeSel.size ? '' : 'disabled'}>Swap ${S.exchangeSel.size || ''} tile${S.exchangeSel.size === 1 ? '' : 's'}</button>`;
+  } else {
+    a += `<button class="btn" type="button" data-act="chat" aria-label="Quick chat" title="Quick chat">💬</button>`;
+    a += `<button class="btn" type="button" data-act="shuffle">Shuffle</button>`;
+    a += `<button class="btn" type="button" data-act="recall" ${S.pend.size ? '' : 'disabled'}>Recall</button>`;
+    a += `<button class="btn" type="button" data-act="swap" ${my && bagN >= 7 ? '' : 'disabled'} title="${bagN < 7 ? 'Needs 7 or more tiles in the bag' : 'Swap tiles with the bag'}">Swap</button>`;
+    a += `<button class="btn${S.armed === 'pass' ? ' warn' : ''}" type="button" data-act="pass" ${my ? '' : 'disabled'}>${S.armed === 'pass' ? 'Tap again to pass' : 'Pass'}</button>`;
+    a += `<button class="btn primary" type="button" data-act="play" ${my && validWords ? '' : 'disabled'}>${S.busy ? 'Sending…' : ev && ev.ok ? `Play · ${ev.score}` : 'Play'}</button>`;
+  }
+  $('#actions').innerHTML = a;
+}
+$('#actions').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const k = b.dataset.act;
+  if (k === 'shuffle') { const used = pendIds(); const free = S.rack.filter(t => !used.has(t.id)); for (let i = free.length - 1; i > 0; i--) { const j = rand(i + 1); [free[i], free[j]] = [free[j], free[i]]; } S.rack = [...free, ...S.rack.filter(t => used.has(t.id))]; render(); }
+  else if (k === 'chat') openChat();
+  else if (k === 'recall') { S.pend.clear(); render(); }
+  else if (k === 'swap') { S.pend.clear(); S.selected = null; S.exchangeMode = true; S.exchangeSel.clear(); render(); }
+  else if (k === 'cancelSwap') { S.exchangeMode = false; S.exchangeSel.clear(); render(); }
+  else if (k === 'doSwap') exchangeTiles();
+  else if (k === 'pass') arm('pass', () => act({ kind: 'pass' }));
+  else if (k === 'play') playMove();
+});
+
+function isOnline(id) { const on = g()?.online; return !on || on.includes(id); }
+function renderSide() {
+  const d = g();
+  $('#scores').innerHTML = d.players.map((p, i) => {
+    const now = d.status === 'playing' && d.turn === i;
+    const off = !isOnline(p.id);
+    return `<div class="score${now ? ' now' : ''}${S.talk?.[i] > Date.now() ? ' talk' : ''}" data-seat="${i}">
+      <span class="dot" style="background:${SEATS[i]}"></span>
+      <span class="nm"><strong>${esc(p.name)}${p.id === S.me ? ' (you)' : ''}</strong><span>${p.out ? 'Out of time · ' : now ? 'Playing now · ' : ''}${rackCount(p)} tiles${off ? ' · offline' : ''}${d.timer ? ` · <span class="clk" data-clock="${i}"></span>` : ''}<span class="pen" data-pen="${i}"></span></span></span>
+      <span class="pts">${Number(p.score) || 0}</span>
+    </div>`;
+  }).join('');
+  $('#bagCount').textContent = String(bagLeft(d));
+  const log = (d.log || []).slice().reverse();
+  $('#log').innerHTML = log.length ? log.map(e => {
+    if (e.kind === 'end') return `<li><span></span><span class="what muted">Game over</span><span></span></li>`;
+    const p = d.players[e.p]; const nm = esc(p?.name || 'Someone');
+    let what = '';
+    if (e.kind === 'play') what = `${nm} · ${(e.words || []).map(w => `<b>${esc(w)}</b>`).join(', ')}${e.bingo ? ' · bingo' : ''}`;
+    else if (e.kind === 'swap') what = `${nm} swapped ${Number(e.n) || 0}`;
+    else if (e.kind === 'pass') what = `${nm} passed`;
+    else if (e.kind === 'skip') what = `${nm} was skipped`;
+    else if (e.kind === 'pause') what = `${nm} paused the game`;
+    else if (e.kind === 'timeout') what = `${nm} ran out of time`;
+    else if (e.kind === 'timepass') what = `${nm} ran out of time (pass)`;
+    else if (e.kind === 'resume') what = `${nm} resumed the game`;
+    return `<li><span class="dot" style="background:${SEATS[e.p] || 'var(--muted)'}"></span><span class="what">${what}</span><span class="n">${e.kind === 'play' ? '+' + (Number(e.score) || 0) : ''}</span></li>`;
+  }).join('') : `<li><span></span><span class="what muted">No moves yet. ${CENTERS.length > 1 ? 'The first word must cover a ◆ start square.' : 'The first word must cover the ◆ in the middle.'}</span><span></span></li>`;
+  let hb = '';
+  if (S.role !== 'watch') hb += `<button class="btn small" type="button" data-copywatch>Copy watch link</button>`;
+  if (d.hostId === S.me && d.status === 'playing') {
+    const cur = d.players[d.turn];
+    if (cur && cur.id !== S.me) hb += `<button class="btn small${S.armed === 'skip' ? ' warn' : ''}" type="button" data-host="skip">${S.armed === 'skip' ? 'Tap again to skip' : `Skip ${esc(cur.name)}'s turn`}</button>`;
+    hb += `<button class="btn small${S.armed === 'end' ? ' warn' : ''}" type="button" data-host="end">${S.armed === 'end' ? 'Tap again to end' : 'End game now'}</button>`;
+  }
+  $('#hostBox').innerHTML = hb;
+}
+$('#hostBox').addEventListener('click', e => {
+  const b = e.target.closest('[data-host]'); if (!b) return;
+  if (b.dataset.host === 'skip') arm('skip', () => act({ kind: 'skip' })); else arm('end', () => act({ kind: 'end' }));
+});
+
+function renderTurnLine() {
+  const d = g(); const el = $('#turnLine');
+  if (d.status === 'done') { el.innerHTML = `<span class="pill wait">Game over</span><button class="btn small" type="button" id="showEnd">Final scores</button>`; return; }
+  const cur = d.players[d.turn];
+  if (d.paused) { el.innerHTML = `<span class="pill wait">Game paused</span><span class="muted" style="font-weight:500">It carries on when ${esc(d.hostName || 'the host')} opens it again.</span>`; return; }
+  if (isMyTurn()) el.innerHTML = `<span class="pill go">Your turn</span>${d.timer ? '<span class="myclock" id="myClock"></span>' : ''}`;
+  else if (S.role === 'watch') el.innerHTML = `<span class="pill wait"><span class="dot" style="display:inline-block;margin-right:.4em;background:${SEATS[d.turn] || 'var(--muted)'}"></span>${esc(cur?.name)} to play</span>${d.timer ? `<span class="myclock" data-clock="${d.turn}"></span>` : ''}`;
+  else if (myIndex() < 0) el.innerHTML = `<span class="pill wait">Watching · ${esc(cur?.name)} to play</span>`;
+  else el.innerHTML = `<span class="pill wait">Waiting for ${esc(cur?.name)}${isOnline(cur?.id) ? '' : ' (offline)'}</span>`;
+}
+document.addEventListener('click', e => { if (e.target.id === 'showEnd') { S.endDismissed = false; render(); } });
+
+function renderEnd() {
+  const d = g(); const dlg = $('#endDlg');
+  if (d.status !== 'done' || S.endDismissed) { dlg.hidden = true; return; }
+  const ranked = d.players.map((p, i) => ({ ...p, i })).sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || b.score - a.score);
+  const top = ranked[0].score;
+  const winners = ranked.filter(p => p.score === top && !p.out);
+  $('#endTitle').textContent = winners.length > 1 ? `Tie at ${top}: ${winners.map(w => w.name).join(' & ')}` : `${winners[0].name} wins with ${top}`;
+  const why = { out: `${d.players[d.outIdx]?.name || 'A player'} went out and collects everyone's leftover tiles.`, stalled: 'Six scoreless turns in a row ended the game. Leftover tiles are subtracted.', ended: 'The host ended the game. Leftover tiles are subtracted.', timeout: 'Everyone else ran out of time. Players who run out of time finish last.' }[d.endReason] || '';
+  $('#endWhy').textContent = why;
+  $('#finalList').innerHTML = ranked.map(p => `<li><span class="dot" style="background:${SEATS[p.i]}"></span><span style="min-width:0;display:flex;flex-direction:column"><strong>${esc(p.name)}${p.id === S.me ? ' (you)' : ''}</strong><span class="adj">${p.out ? 'Ran out of time · ' : ''}${p.adj ? (p.adj > 0 ? '+' : '') + p.adj + ' for leftover tiles' : 'No leftover tiles'}${p.penalty ? ` · −${p.penalty} overtime` : ''}</span></span><span class="pts">${p.score}</span></li>`).join('');
+  dlg.hidden = false;
+}
+$('#endView').addEventListener('click', () => { S.endDismissed = true; render(); });
+$('#endHome').addEventListener('click', () => { $('#endDlg').hidden = true; closeTable(); });
+
+function codeTiles(code) { return [...code].map(L => `<span class="mini">${esc(L)}<i>${VALUES[L] || ''}</i></span>`).join(''); }
+function inviteLink() { return location.origin + '/t/' + S.code; }
+function watchLink() { return location.origin + '/watch/' + S.code; }
+function renderWait() {
+  const d = g();
+  $('#bigCode').innerHTML = codeTiles(S.code);
+  const seats = d.seats.slice(0, 4);
+  let html = '';
+  for (let k = 0; k < 4; k++) {
+    const s = seats[k];
+    html += s ? `<div class="seat"><span class="dot" style="background:${SEATS[k]}"></span><span class="name">${esc(s.name)}${s.id === S.me ? ' (you)' : ''}${s.id === d.hostId ? ' · host' : ''}${isOnline(s.id) ? '' : ' · offline'}</span></div>`
+      : `<div class="seat open"><span class="dot" style="background:var(--line)"></span>Open seat</div>`;
+  }
+  const host = isHost();
+  if (host) {
+    html = '';
+    for (let k = 0; k < 4; k++) {
+      const s = seats[k];
+      html += s ? `<div class="seat"><span class="dot" style="background:${SEATS[k]}"></span><span class="name">${esc(s.name)}${s.id === S.me ? ' (you)' : ''}${s.id === d.hostId ? ' · host' : ''}${isOnline(s.id) ? '' : ' · offline'}</span>${s.id !== S.me ? `<button class="btn small x" type="button" data-remove="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`
+        : `<div class="seat open"><span class="dot" style="background:var(--line)"></span>Open seat</div>`;
+    }
+  }
+  const waiting = d.waiting || [];
+  if (waiting.length) {
+    html += `<div style="grid-column:1/-1;font-weight:600;margin-top:4px">Asking to join</div>`;
+    html += waiting.map(w => `<div class="seat asking" style="grid-column:1/-1"><span class="name">${esc(w.name)}${w.id === S.me ? ' (you)' : ''}${isOnline(w.id) ? '' : ' · offline'}</span>${host ? `<span class="x" style="display:flex;gap:6px"><button class="btn small primary" type="button" data-admit="${esc(w.id)}" ${seats.length >= 4 ? 'disabled' : ''}>Let in</button><button class="btn small" type="button" data-refuse="${esc(w.id)}">Turn away</button></span>` : ''}</div>`).join('');
+  }
+  $('#seatList').innerHTML = html;
+  $('#approveBox').innerHTML = host
+    ? `<h2>Who can join</h2><div class="timers"><button class="btn small" type="button" data-approve="0" aria-pressed="${!d.approve}">Anyone with the code</button><button class="btn small" type="button" data-approve="1" aria-pressed="${!!d.approve}">I approve each player</button></div><p class="muted" style="margin:0;font-size:13px">${d.approve ? "New players wait until you let them in. Players already seated can rejoin any time. Watchers don't need approval." : 'Anyone with the code or invite link takes the next open seat.'}</p>`
+    : d.approve ? `<h2>Who can join</h2><p class="muted" style="margin:0;font-size:13px">The host approves each player.</p>` : '';
+  const lay = layoutKey(d.layout);
+  $('#layoutBox').innerHTML = d.hostId === S.me
+    ? `<h2>Board</h2><div class="timers">${Object.entries(LAYOUTS).map(([k, l]) => `<button class="btn small" type="button" data-layout="${k}" aria-pressed="${k === lay}">${l.label}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:13px">${LAYOUTS[lay].help}</p>`
+    : `<h2>Board</h2><p style="margin:0">${esc(LAYOUTS[lay].label)}</p><p class="muted" style="margin:0;font-size:13px">${LAYOUTS[lay].help}</p>`;
+  const choice = TIMERS[d.timerChoice] ? d.timerChoice : 'off';
+  $('#timerBox').innerHTML = d.hostId === S.me
+    ? `<h2>Timer</h2><div class="timers">${Object.entries(TIMERS).map(([k, t]) => `<button class="btn small" type="button" data-timer="${k}" aria-pressed="${k === choice}">${t.label}</button>`).join('')}</div><p class="muted" style="margin:0;font-size:13px">${TIMER_HELP[choice]}</p>`
+    : `<h2>Timer</h2><p style="margin:0">${esc(TIMERS[choice].label)}</p><p class="muted" style="margin:0;font-size:13px">${TIMER_HELP[choice]}</p>`;
+  const seated = seats.some(s => s.id === S.me);
+  let a = '';
+  if (S.role === 'watch') a += `<span class="muted">You're watching. The board appears here when ${esc(d.hostName || 'the host')} starts the game.</span>`;
+  else if (d.hostId === S.me) a += `<button class="btn primary" type="button" id="startBtn" ${seats.length >= 2 ? '' : 'disabled'}>${seats.length >= 2 ? `Start game with ${seats.length}` : 'Waiting for players'}</button>`;
+  else if (seated) a += `<span class="muted">Waiting for ${esc(d.hostName || 'the host')} to start the game.</span>`;
+  else if (waiting.some(w => w.id === S.me)) a += `<span class="muted">Waiting for ${esc(d.hostName || 'the host')} to let you in…</span>`;
+  else a += `<span class="muted">This table is full. You can watch.</span>`;
+  a += `<button class="btn" type="button" id="leaveBtn">${S.role === 'watch' ? 'Stop watching' : d.hostId === S.me ? 'Close table' : 'Leave'}</button>`;
+  $('#waitActions').innerHTML = a;
+}
+const TIMER_HELP = {
+  off: 'Take as long as you like on each turn.',
+  move: 'Each turn has 2 minutes. When it runs out, the turn is passed automatically.',
+  quick: 'Each player has 15 minutes for the whole game, plus 5 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
+  standard: 'Each player has 25 minutes for the whole game, plus 10 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
+  long: 'Each player has 45 minutes for the whole game, plus 15 minutes of overtime. Overtime costs 10 points per minute; running out of it puts you out of the game.',
+};
+$('#layoutBox').addEventListener('click', e => { const b = e.target.closest('[data-layout]'); if (b) act({ kind: 'layout', choice: b.dataset.layout }); });
+$('#approveBox').addEventListener('click', e => { const b = e.target.closest('[data-approve]'); if (b) act({ kind: 'approve', on: b.dataset.approve === '1' }); });
+$('#seatList').addEventListener('click', e => {
+  const b = e.target.closest('[data-admit],[data-refuse],[data-remove]'); if (!b) return;
+  if (b.dataset.admit) { act({ kind: 'admit', id: b.dataset.admit }); return; }
+  const id = b.dataset.refuse || b.dataset.remove, kind = b.dataset.refuse ? 'refuse' : 'remove';
+  if (kind === 'remove' && S.armed !== 'rm' + id) { arm('rm' + id, () => {}); toast("Tap Remove again. They won't be able to rejoin this table."); return; }
+  S.armed = null; act({ kind, id });
+});
+$('#timerBox').addEventListener('click', e => { const b = e.target.closest('[data-timer]'); if (b) act({ kind: 'timer', choice: b.dataset.timer }); });
+$('#waitActions').addEventListener('click', e => {
+  const id = e.target.closest('button')?.id;
+  if (id === 'startBtn') act({ kind: 'start' });
+  else if (id === 'leaveBtn') closeTable();
+});
+$('#copyLink').addEventListener('click', async () => {
+  const link = inviteLink();
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied'); }
+  catch { toast(link, 8000); }
+});
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-copywatch]') || !S.code) return;
+  const link = watchLink();
+  try { await navigator.clipboard.writeText(link); toast('Watch link copied. Open it on a TV or laptop to show the board.', 4500); }
+  catch { toast(link, 8000); }
+});
+
+function renderGames() {
+  const games = loadGames();
+  $('#gamesCard').hidden = !games.length;
+  $('#gamesList').innerHTML = games.map(x => {
+    const others = (x.names || []).join(', ');
+    const st = x.status === 'done' ? 'Finished' : x.paused ? 'Paused' : x.status === 'lobby' ? 'Waiting to start' : 'In progress';
+    return `<li><span class="info"><strong>Table ${esc(x.code)}${x.role === 'host' ? ' · you host' : ''}</strong><span>${esc(st)}${others ? ' · ' + esc(others) : ''}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn small${x.paused || x.status === 'playing' ? ' primary' : ''}" type="button" data-open="${esc(x.code)}">${x.status === 'done' ? 'View' : 'Open'}</button><button class="btn small" type="button" data-forget="${esc(x.code)}" aria-label="Remove table ${esc(x.code)}">✕</button></span></li>`;
+  }).join('');
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { openGame(o.dataset.open); return; }
+  const f = e.target.closest('[data-forget]'); if (f) { if (S.armed === 'forget' + f.dataset.forget) { S.armed = null; forgetGame(f.dataset.forget); render(); } else { arm('forget' + f.dataset.forget, () => {}); toast('Tap ✕ again to remove it from this device.'); } }
+});
+function openGame(code) {
+  const x = loadGames().find(y => y.code === code);
+  store.set('tt-nick', nick());
+  startGuest(code, true);
+}
+function resume() {
+  let sess = null; try { sess = JSON.parse(store.get('tt-session') || 'null'); } catch {}
+  if (!sess) return;
+  startGuest(sess.code, true);
+}
+
+function renderWho() {
+  let h = '';
+  if (S.code && S.role === 'watch') {
+    h += `<span class="chip">Watching table <code>${esc(S.code)}</code></span>`;
+    if (g()?.watching > 1) h += `<span class="chip">👀 ${Number(g().watching)} watching</span>`;
+    if (document.fullscreenEnabled) h += `<button class="btn small" type="button" id="fsBtn">${document.fullscreenElement ? 'Exit full screen' : 'Full screen'}</button>`;
+    h += `<button class="btn small" type="button" id="stopWatch">Stop watching</button>`;
+  } else if (S.code && S.phase === 'table') {
+    const n = (g()?.online || []).length;
+    h += `<span class="chip">Table <code>${esc(S.code)}</code></span>`;
+    if (g()?.watching > 0) h += `<span class="chip" title="People watching the board">👀 ${Number(g().watching)} watching</span>`;
+    if (isHost()) h += `<span class="chip">${n} connected</span>`;
+    if (isHost() && g()?.status === 'playing' && g().paused) h += `<button class="btn small primary" type="button" id="resumeBtn">Carry on</button>`;
+    if (isHost() && g()?.status === 'playing' && !g().paused) h += `<button class="btn small${S.armed === 'pause' ? ' warn' : ''}" type="button" id="pauseBtn">${S.armed === 'pause' ? 'Tap again to pause' : 'Pause and save'}</button>`;
+    else h += `<button class="btn small" type="button" id="toLobby">Leave table</button>`;
+  }
+  $('#whoBar').innerHTML = h;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'pauseBtn') arm('pause', () => act({ kind: 'pause' }));
+  else if (e.target.id === 'resumeBtn') act({ kind: 'resume' });
+});
+document.addEventListener('click', e => {
+  if (e.target.id === 'stopWatch') { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); goHome(); }
+  else if (e.target.id === 'fsBtn') { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast("This browser wouldn't go full screen.")); }
+});
+document.addEventListener('fullscreenchange', () => renderWho());
+// Keep a watching screen (such as a TV) from dimming or sleeping. Browsers drop the lock when the tab is hidden.
+let wake = null, wakeBusy = false;
+async function keepAwake() {
+  const want = S.role === 'watch' && !!S.code && document.visibilityState === 'visible';
+  try {
+    if (want && !wake && !wakeBusy && navigator.wakeLock) {
+      wakeBusy = true;
+      wake = await navigator.wakeLock.request('screen');
+      wake.addEventListener('release', () => { wake = null; });
+    } else if (!want && wake) { const w = wake; wake = null; await w.release(); }
+  } catch {} finally { wakeBusy = false; }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('click', e => {
+  if (e.target.id !== 'toLobby') return;
+  if (S.armed !== 'leave') toast('Tap Leave table again to leave.' + '', 3500);
+  arm('leave', () => goHome());
+});
+$('#homeBtn').addEventListener('click', () => { if (!S.code) goHome(); });
+$('#connectCancel').addEventListener('click', goHome);
+
+function render() {
+  document.body.classList.toggle('tv', S.role === 'watch' && !!S.code);
+  keepAwake();
+  renderWho();
+  const d = g();
+  const view = !S.code ? 'lobby' : S.phase === 'connect' || !d ? 'connect' : d.status === 'lobby' ? 'wait' : 'game';
+  $('#lobbyView').hidden = view !== 'lobby';
+  $('#connectView').hidden = view !== 'connect';
+  $('#waitView').hidden = view !== 'wait';
+  $('#gameView').hidden = view !== 'game';
+  if (view !== 'game') $('#endDlg').hidden = true;
+  if (view === 'lobby') { renderGames(); return; }
+  if (view === 'connect') { $('#connectTitle').textContent =  (S.role === 'watch' ? 'Watching table ' : 'Joining table ') + S.code; $('#connectMsg').textContent = S.connectMsg; return; }
+  if (view === 'wait') { renderWait(); return; }
+  renderTurnLine(); renderBoard(); renderRack(); renderSide(); renderEnd(); updateClocks();
+}
+
+$('#createBtn').addEventListener('click', createTable);
+$('#joinBtn').addEventListener('click', () => joinTable($('#codeIn').value));
+$('#watchBtn').addEventListener('click', () => watchTable($('#codeIn').value));
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') joinTable($('#codeIn').value); });
+$('#nick').addEventListener('change', () => store.set('tt-nick', nick()));
+
+// Clock display, refreshed twice a second without redrawing the board.
+const fmtClock = ms => { const sec = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
+function clockInfo(d, i) {
+  const t = d.timer, p = d.players[i];
+  const live = d.status === 'playing' && !d.paused && d.turn === i && d.turnStart;
+  const elapsed = live ? Math.max(0, (d.beat || d.turnStart) - d.turnStart) + (Date.now() - (S.recvAt || Date.now())) : 0;
+  if (t.mode === 'move') return { text: fmtClock(live ? t.move - elapsed : t.move), ot: live && t.move - elapsed < t.move / 6, pen: 0 };
+  const left = Math.max(0, (p.clock || 0) - elapsed);
+  if (p.out) return { text: '0:00', ot: true, pen: p.penalty || 0 };
+  if (left > t.over) return { text: fmtClock(left - t.over), ot: false, pen: p.penalty || 0 };
+  return { text: 'OT ' + fmtClock(left), ot: true, pen: Math.max(p.penalty || 0, penaltyFor(t.over - left)) };
+}
+function updateClocks() {
+  const d = g(); if (!d || !d.timer || !d.players) return;
+  document.querySelectorAll('[data-clock]').forEach(el => { const c = clockInfo(d, +el.dataset.clock); el.textContent = c.text; el.classList.toggle('ot', c.ot); });
+  document.querySelectorAll('[data-pen]').forEach(el => { const c = clockInfo(d, +el.dataset.pen); el.textContent = c.pen ? ` · −${c.pen}` : ''; });
+  const mine = $('#myClock'); const mi = myIndex();
+  if (mine && mi >= 0) { const c = clockInfo(d, mi); mine.textContent = c.text; mine.classList.toggle('ot', c.ot); }
+}
+setInterval(updateClocks, 500);
+
+// Version check: compare against the published version.txt so stale cached copies get noticed.
+function showUpdate(msg) { $('#updateMsg').textContent = msg; $('#updateBar').hidden = false; }
+$('#reloadBtn').addEventListener('click', () => { location.reload(); });
+$('#verTag').textContent = 'v' + APP_VERSION;
+$('#verFoot').textContent = 'Version ' + APP_VERSION + '.';
+function checkVersion() {
+  fetch('/api/version?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j && PROTO < j.minProto) return showUpdate('A newer version is needed to play. Reload to update.');
+    const latest = String(j?.app || '').trim();
+    if (latest && latest !== APP_VERSION) showUpdate(`Version ${latest} is out (you have ${APP_VERSION}). Reload to update.`);
+  }).catch(() => {});
+}
+checkVersion(); setInterval(checkVersion, 60000);
+
+// Boot
+const nm = store.get('tt-nick'); if (nm) $('#nick').value = nm;
+// Invite links are /t/CODE and watch links /watch/CODE (Android can open those in the app). v9-style #CODE and
+// #watch=CODE still work.
+const pathM = location.pathname.match(/^\/(t|watch)\/([A-Za-z]{4})\/?$/);
+const hash = pathM ? (pathM[1] === 'watch' ? 'WATCH=' : '') + pathM[2].toUpperCase() : (location.hash || '').slice(1).toUpperCase();
+const watchHash = (hash.match(/^WATCH[=-]([A-Z]{4})$/) || [])[1];
+const watching = tabStore.get('tt-watching');
+if (watchHash) {
+  history.replaceState(null, '', '/');
+  startWatch(watchHash, watching === watchHash);
+} else if (!hash && /^[A-Z]{4}$/.test(watching || '')) {
+  startWatch(watching, true);
+} else if (/^[A-Z]{4}$/.test(hash)) {
+  history.replaceState(null, '', '/');
+  let sess = null; try { sess = JSON.parse(store.get('tt-session') || 'null'); } catch {}
+  if (sess && sess.code === hash) resume();
+  else { $('#codeIn').value = hash; render(); if (nm) joinTable(hash); else { toast('Type your name, then tap Join.', 5000); $('#nick').focus(); } }
+} else {
+  render();
+}
+})();
+</script>
 </body>
 </html>

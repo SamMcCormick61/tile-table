@@ -2,6 +2,7 @@
 // connection to that table's Durable Object, and serves the web client. See ../../PROTOCOL.md.
 import { genCode } from './rules.js';
 import { PROTO, MIN_PROTO, APP_VERSION } from './version.js';
+import WORDS from '../../words/words.txt';
 export { Table } from './table.js';
 
 const CODE = /^[A-Z]{4}$/;
@@ -13,6 +14,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    // The word list, for the web client's red/green word hints. The server still checks every move itself.
+    if (path === '/words.txt') return new Response(WORDS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
 
     if (path === '/api/version') return json({ proto: PROTO, minProto: MIN_PROTO, app: APP_VERSION });
 
