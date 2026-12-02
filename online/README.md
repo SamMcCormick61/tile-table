@@ -30,3 +30,6 @@ Only the server knows the rules, the bag and everyone's racks. The web client an
 ## Progress
 
 - `server/src/rules.js`: the v9 rules, copied as they are, plus the pieces the server needs (joining, pause and resume, score preview, public view, clock alarms instead of a 1-second tick). Run the tests with `cd online/server && npm test`.
+- `server/src/index.js` and `server/src/table.js`: the Worker and the table object (live connections that sleep between moves, saving after each change, clock alarms, clean-up of old tables). `server/test/live.mjs` plays a short game against a running server: `npx wrangler dev`, then `node test/live.mjs`.
+- Deploys automatically to https://tile-table.sammccormick1.workers.dev when `online/server`, `online/web` or `online/words` change (`.github/workflows/deploy-online.yml`).
+- `words/words.txt` is a copy of the v9 list for now. The switch to a public-domain list for the store is still to decide.

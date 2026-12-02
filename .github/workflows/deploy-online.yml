@@ -1,0 +1,37 @@
+# Deploys Tile Table Online (online/server and online/web) to Cloudflare when they change.
+# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see online/SETUP.md).
+# The v9 game at the repo root is served by GitHub Pages and is not touched by this.
+name: Deploy online version
+
+on:
+  push:
+    branches: [main, claude/project-thread-2ci548]
+    paths: ['online/server/**', 'online/web/**', 'online/words/**', '.github/workflows/deploy-online.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-online
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: online/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: online/server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: online/server
+          wranglerVersion: '4.170.0'
+          command: deploy
