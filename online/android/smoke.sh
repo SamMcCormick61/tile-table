@@ -49,6 +49,9 @@ echo "$lobby" | grep -q 'Robot (you) · host' || { echo "Host seat missing"; exi
 code=$(echo "$lobby" | grep -oE 'Table [A-Z]{4}' | head -1 | cut -c7-10)
 node smoke-guest.mjs "$code" 120 &
 sleep 5
+# The Start button is at the bottom of the lobby: scroll down to it.
+adb shell input swipe 540 1800 540 300 400
+sleep 2
 tap "Start the game"
 sleep 6
 shot 3-game
