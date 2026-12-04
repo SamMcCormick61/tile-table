@@ -16,7 +16,7 @@ android {
         versionCode = 1
         versionName = "10"
         // The game server. Same one the web version uses.
-        buildConfigField("String", "SERVER", "\"https://tile-table.sammccormick1.workers.dev\"")
+        buildConfigField("String", "SERVER", "\"https://tile-table.lefthanddrill.workers.dev\"")
         buildConfigField("int", "PROTO", "1")
     }
 

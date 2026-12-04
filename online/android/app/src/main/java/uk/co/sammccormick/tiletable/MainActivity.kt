@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         handleLink(intent)
     }
 
-    // Invite links: https://tile-table.sammccormick1.workers.dev/t/ABCD
+    // Invite links: https://tile-table.lefthanddrill.workers.dev/t/ABCD
     private fun handleLink(intent: Intent?) {
         val path = intent?.data?.path ?: return
         val code = Regex("^/t/([A-Za-z]{4})/?$").find(path)?.groupValues?.get(1)?.uppercase() ?: return
